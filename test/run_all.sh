@@ -50,6 +50,10 @@ TOK=$(curl -s $U/ | grep -o 'VF_TOKEN="[0-9a-f]*"' | cut -d'"' -f2)
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-VF-Token: $TOK" -H 'Origin: https://evil.example' $U/api/ping)" = 403 ] && ok "foreign Origin refused" || bad "foreign Origin"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-VF-Token: $TOK" $U/api/ping)" = 200 ] && ok "ping with token" || bad "ping"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-VF-Token: $TOK" "$U/api/get?u=file:///etc/passwd")" = 400 ] && ok "non-https download refused" || bad "download url check"
+RD="http://127.0.0.1:$STUB_PORT/redir?to="   # the stand-in answers 302 to the address after to=
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-VF-Token: $TOK" "$U/api/get?u=${RD}http://localhost:$STUB_PORT/mcp")" = 502 ] && ok "download: redirect to a refused address not followed" || bad "redirect check"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "X-VF-Token: $TOK" -d x "$U/api/put?u=${RD}http://127.0.0.1:$STUB_PORT/mcp")" = 302 ] && ok "upload follows no redirect" || bad "upload redirect"
+[ -z "$(find plugin/com.vectorforge.panel exe/plugin -name '.*' -type f)" ] && ok "no hidden (.debug) file in the panel" || bad "hidden file in the panel"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-VF-Token: $TOK" -d '{"tool":"sandbox_exec","arguments":{}}' $U/api/hf/call)" = 400 ] && ok "tool outside the allow-list refused" || bad "tool allow-list"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-VF-Token: $TOK" "$U/api/open-link?to=https://evil")" = 400 ] && ok "only the two credit links open" || bad "open-link"
 timeout 5 $BIN -no-window -port $APP_PORT && ok "second start hands over to the running one" || bad "second start"

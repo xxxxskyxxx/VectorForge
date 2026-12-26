@@ -38,6 +38,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -51,7 +52,10 @@ const (
 //go:embed web/index.html
 var indexHTML []byte
 
-//go:embed all:plugin
+// Without "all:" files whose names start with a dot or an underscore are left out, so a
+// developer's .debug file (it opens the panel to remote debugging) can never be shipped.
+//
+//go:embed plugin
 var pluginFS embed.FS
 
 type server struct {
@@ -218,6 +222,63 @@ func (s *server) httpsURL(raw string) (string, bool) {
 	return "", false
 }
 
+// publicIP reports whether an address is out on the internet: not this computer, not the
+// local network, not a link-local or shared (carrier NAT) range.
+func publicIP(ip net.IP) bool {
+	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsUnspecified() || ip.IsMulticast() ||
+		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() {
+		return false
+	}
+	if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1]&0xC0 == 64 { // 100.64.0.0/10
+		return false
+	}
+	return true
+}
+
+// proxyClient is the client /api/get and /api/put fetch with. The address the page gives is
+// checked by httpsURL; this makes sure nothing after that check leads somewhere else:
+//   - an upload (PUT) follows no redirect, a download follows at most five and each hop must
+//     pass httpsURL again;
+//   - a connection is only made to a public address, whatever name it was reached by
+//     (checked after DNS, at connect time). Tests talk to the stand-in on 127.0.0.1. When a
+//     proxy is set in the environment the connection goes to the proxy, which may well be on
+//     the local network, so there the check is left to the redirect rule.
+func (s *server) proxyClient() *http.Client {
+	viaProxy := false
+	for _, k := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"} {
+		if os.Getenv(k) != "" {
+			viaProxy = true
+		}
+	}
+	dialer := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}
+	dialer.Control = func(network, address string, _ syscall.RawConn) error {
+		if s.testMode || viaProxy {
+			return nil
+		}
+		host, _, err := net.SplitHostPort(address)
+		if err != nil || !publicIP(net.ParseIP(host)) {
+			return errors.New("address not allowed: " + address)
+		}
+		return nil
+	}
+	return &http.Client{
+		Timeout: 180 * time.Second,
+		Transport: &http.Transport{
+			Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext, ForceAttemptHTTP2: true,
+			TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 90 * time.Second, MaxIdleConns: 8,
+		},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) > 0 && via[0].Method != http.MethodGet {
+				return http.ErrUseLastResponse // an upload goes where it was sent, nowhere else
+			}
+			if _, ok := s.httpsURL(req.URL.String()); !ok || len(via) >= 5 {
+				return errors.New("redirect not allowed")
+			}
+			return nil
+		},
+	}
+}
+
 // putProxy uploads a reference image to Higgsfield's presigned storage address
 // (/api/put?u=<url>, headers to send in X-Put-Headers as JSON). The browser cannot do this
 // itself (CORS), and storage refuses chunked uploads, so the body is read whole and sent
@@ -371,9 +432,9 @@ func main() {
 		hf:        newHFLink(mcpURL, store, *hfMCP != ""),
 		testMode:  *hfMCP != "",
 		noBrowser: *noWindow,
-		client:    &http.Client{Timeout: 180 * time.Second},
 		quit:      make(chan struct{}),
 	}
+	s.client = s.proxyClient()
 	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

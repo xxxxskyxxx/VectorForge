@@ -40,5 +40,5 @@ See the [help](HELP.en.md) for how to use it.
 
 ## Verification
 
-- 22 automated checks pass (`bash test/run_all.sh`).
+- 25 automated checks pass (`bash test/run_all.sh`).
 - Reference logo conversion: 2 layers · 37 paths · 334 anchors.

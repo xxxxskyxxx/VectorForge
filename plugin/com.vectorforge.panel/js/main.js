@@ -43,8 +43,10 @@
     try { if (window.cep && window.cep.util && window.cep.util.openURLInDefaultBrowser) { window.cep.util.openURLInDefaultBrowser(url); return; } } catch (e) {}
     var cp = nodeRequire && nodeRequire('child_process');
     if (!cp) return;
-    if (os.platform() === 'win32') cp.execFile('rundll32', ['url.dll,FileProtocolHandler', url], { windowsHide: true }, function () {});
-    else cp.execFile('open', [url], function () {});
+    if (os.platform() === 'win32') {                           // full path: a planted rundll32 is never run
+      var sys = nodeRequire('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+      cp.execFile(nodeRequire('path').join(sys, 'rundll32.exe'), ['url.dll,FileProtocolHandler', url], { windowsHide: true, cwd: sys }, function () {});
+    } else cp.execFile('/usr/bin/open', [url], function () {});
   }
   function signedIn() {
     $('hf-wait').hidden = true; $('hf-logout').hidden = false; $('hf-login-t').textContent = '크레딧 새로 고침';

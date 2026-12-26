@@ -23,7 +23,7 @@
 ```bash
 npm install                      # resedit, pe-library(아이콘·버전 정보), jsdom(패널 테스트)
 node build.js                    # 화면 3종 생성 + 엔진·번역을 패널에 복사 + 패널을 exe/plugin에 복사
-bash test/run_all.sh             # 전체 검사 (22개 항목, 실제 힉스필드 없이 가능한 모든 것. 리눅스·맥·윈도우 Git Bash)
+bash test/run_all.sh             # 전체 검사 (25개 항목, 실제 힉스필드 없이 가능한 모든 것. 리눅스·맥·윈도우 Git Bash)
 npm run exe                      # Windows exe 빌드 + 아이콘·버전 정보 → exe/build/VectorForge.exe (tools/exe.mjs)
 npm run exe:test                 # 이 컴퓨터용 테스트 서버 (윈도우 vf-test.exe, 그 밖 vf-linux)
 ```
@@ -63,6 +63,9 @@ Go 빌드는 cgo 없이 크로스 컴파일합니다: `GOOS=windows GOARCH=amd64
 4. **보안**
    - 로컬 서버는 127.0.0.1에만 열고 Host·Origin·토큰을 모두 검사합니다. `/oauth/callback`은 일회용 state로 지킵니다.
    - `/api/get`·`/api/put`은 https 주소만 받습니다. `/api/open-link`는 정해 둔 두 주소만 엽니다.
+   - 중계 클라이언트(`proxyClient`)는 리다이렉트마다 주소를 다시 검사하고(업로드는 리다이렉트를 따르지 않음) 공인 주소로만 연결합니다.
+   - 패널에 `.debug` 같은 숨김 파일을 넣지 않습니다(원격 디버깅 통로가 열립니다). 빌드·내장·설치 모두 숨김 파일을 건너뜁니다.
+   - 시스템 프로그램(`reg`, `rundll32`, `powershell`)은 전체 경로로 실행합니다.
    - 로그인 정보는 Windows DPAPI로 암호화해 저장합니다.
 5. **크레딧 표기를 지우지 마세요.** "Made by joycg (joycg@naver.com)", https://cafe.naver.com/xxxsky, https://youtube.com/joycg 를 앱 하단·패널 하단·exe 속성·안내문에 유지합니다.
 6. **아티팩트 다시 올리기:** slug `f2508f94-0697-4448-bbda-ba6fae9ccf90`에 `dist/vectorforge-artifact.html`을 index.html로 올립니다. mcp 권한 목록에 쓰는 도구가 모두 있어야 합니다: balance, generate_image, estimate_image_cost, jobs_wait, sandbox_exec, show_medias, show_generations.

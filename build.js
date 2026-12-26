@@ -59,6 +59,7 @@ const panel = 'plugin/com.vectorforge.panel';
 fs.copyFileSync(R('src/vectorizer.js'), R(panel + '/js/vectorizer.js'));
 fs.copyFileSync(R('src/i18n.js'), R(panel + '/js/i18n.js'));
 fs.rmSync(R('exe/' + panel), { recursive: true, force: true });
-fs.cpSync(R(panel), R('exe/' + panel), { recursive: true });
+// hidden files stay out: a .debug file would open the installed panel to remote debugging
+fs.cpSync(R(panel), R('exe/' + panel), { recursive: true, filter: (src) => !require('path').basename(src).startsWith('.') });
 
 console.log('built dist/vectorforge-artifact.html, dist/VectorForge.html, exe/web/index.html; copied the panel into exe/plugin');

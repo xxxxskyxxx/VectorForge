@@ -23,6 +23,16 @@ import (
 
 const createNoWindow = 0x08000000
 
+// sysExe gives the full path of a Windows system program, so that a file of the same name
+// planted in the working folder or on PATH is never run in its place.
+func sysExe(name string) string {
+	root := os.Getenv("SystemRoot")
+	if root == "" {
+		root = `C:\Windows`
+	}
+	return filepath.Join(root, "System32", name)
+}
+
 // browserCandidates lists Edge first (it ships with Windows), then Chrome.
 func browserCandidates() []string {
 	var out []string
@@ -72,7 +82,7 @@ func openWindow(url string) bool {
 // openURL opens a page in the default browser, where the person is usually already signed in
 // to higgsfield.ai.
 func openURL(u string) error {
-	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", u)
+	cmd := exec.Command(sysExe("rundll32.exe"), "url.dll,FileProtocolHandler", u)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 	return cmd.Start()
 }
@@ -102,6 +112,12 @@ func installPlugin(fsys fs.FS) (string, error) {
 			return err
 		}
 		target := filepath.Join(dest, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(p, root), "/")))
+		if strings.HasPrefix(d.Name(), ".") { // never a developer's .debug or other hidden file
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
@@ -115,7 +131,7 @@ func installPlugin(fsys fs.FS) (string, error) {
 		return "", fmt.Errorf("패널 파일을 쓰지 못했습니다: %v", err)
 	}
 	for v := 9; v <= 13; v++ {
-		cmd := exec.Command("reg", "add", fmt.Sprintf(`HKCU\Software\Adobe\CSXS.%d`, v), "/v", "PlayerDebugMode", "/t", "REG_SZ", "/d", "1", "/f")
+		cmd := exec.Command(sysExe("reg.exe"), "add", fmt.Sprintf(`HKCU\Software\Adobe\CSXS.%d`, v), "/v", "PlayerDebugMode", "/t", "REG_SZ", "/d", "1", "/f")
 		cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow}
 		if err := cmd.Run(); err != nil {
 			return dest, fmt.Errorf("패널은 복사했지만 PlayerDebugMode 설정에 실패했습니다: %v", err)

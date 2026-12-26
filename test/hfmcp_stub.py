@@ -38,6 +38,8 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         rec(m='GET', p=u.path, q={k: (v if k not in ('code_challenge',) else v[:6]) for k, v in q.items()})
+        if u.path == '/redir':                                    # for the redirect checks of /api/get and /api/put
+            self.send_response(302); self.send_header('Location', q.get('to', '')); self.send_header('Content-Length', '0'); self.end_headers(); return
         if u.path == '/.well-known/oauth-protected-resource/mcp':
             return self.send(200, {'resource': B + '/mcp', 'authorization_servers': [ISS], 'scopes_supported': ['openid', 'profile', 'email'], 'bearer_methods_supported': ['header']})
         if u.path == '/.well-known/oauth-authorization-server/auth':
@@ -76,6 +78,9 @@ class H(BaseHTTPRequestHandler):
 
     def do_PUT(self):
         b = self.body(); rec(m='PUT', p=self.path, ct=self.headers.get('Content-Type'), len=self.headers.get('Content-Length'), te=self.headers.get('Transfer-Encoding'), auth=self.headers.get('Authorization'))
+        if self.path.startswith('/redir?'):                         # a storage address that tries to send the upload elsewhere
+            to = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(self.path).query)).get('to', '')
+            self.send_response(302); self.send_header('Location', to); self.send_header('Content-Length', '0'); self.end_headers(); return
         mid = self.path.split('/upload/')[1].split('.')[0] if '/upload/' in self.path else None
         if not mid or mid not in uploads or not (self.headers.get('Content-Type') or '').startswith('image/'):
             return self.send(403, raw=b'<Error>SignatureDoesNotMatch</Error>', ct='application/xml')

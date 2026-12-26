@@ -101,7 +101,7 @@ The exe cross-compiles for Windows from Linux and macOS without cgo. `tools/stam
 ### Tests
 
 ```bash
-bash test/run_all.sh   # 22 checks (Linux, macOS, Windows Git Bash)
+bash test/run_all.sh   # 25 checks (Linux, macOS, Windows Git Bash)
 ```
 
 They cover the engine, `.ai` import, the local server's security checks, the app with Higgsfield sign-in, English mode (no Korean left), the panel, the stand-alone page and the Claude artifact path. Higgsfield is replaced by `test/hfmcp_stub.py`, a stand-in sign-in and MCP server that follows the MCP authorization spec.

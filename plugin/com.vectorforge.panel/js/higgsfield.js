@@ -58,7 +58,9 @@
   Store.prototype.ps = function (script, input) {
     var cp = need()('child_process');
     return new Promise(function (resolve, reject) {
-      var p = cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 20000, maxBuffer: 4 << 20 }, function (err, out) {
+      // the full path, and the system folder as working folder: a file of the same name planted elsewhere is never run
+      var sys = need()('path').join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+      var p = cp.execFile(need()('path').join(sys, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 20000, maxBuffer: 4 << 20, cwd: sys }, function (err, out) {
         if (err) reject(err); else resolve(String(out));
       });
       p.stdin.end(input);

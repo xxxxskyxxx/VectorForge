@@ -104,7 +104,7 @@ npm run exe:test       # 테스트용 같은 서버 (윈도우 exe/build/vf-test
 ### 검사
 
 ```bash
-bash test/run_all.sh   # 22개 항목 (리눅스 · 맥 · 윈도우 Git Bash)
+bash test/run_all.sh   # 25개 항목 (리눅스 · 맥 · 윈도우 Git Bash)
 ```
 
 | 검사 | 파일 | 내용 |
