@@ -22,6 +22,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"embed"
@@ -229,10 +230,33 @@ func publicIP(ip net.IP) bool {
 		ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() {
 		return false
 	}
-	if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1]&0xC0 == 64 { // 100.64.0.0/10
+	if v4 := ip.To4(); v4 != nil { // also covers IPv4-mapped IPv6 (::ffff:a.b.c.d)
+		switch {
+		case v4[0] == 0, v4[0] >= 240: // "this network", reserved, broadcast
+		case v4[0] == 100 && v4[1]&0xC0 == 64: // 100.64.0.0/10 shared (carrier NAT)
+		case v4[0] == 192 && v4[1] == 0 && (v4[2] == 0 || v4[2] == 2): // 192.0.0.0/24, 192.0.2.0/24
+		case v4[0] == 198 && (v4[1]&0xFE == 18 || (v4[1] == 51 && v4[2] == 100)): // 198.18.0.0/15, 198.51.100.0/24
+		case v4[0] == 203 && v4[1] == 0 && v4[2] == 113: // 203.0.113.0/24
+		default:
+			return true
+		}
 		return false
 	}
-	return true
+	// IPv6: only global unicast 2000::/3, minus the prefixes that carry or stand for other
+	// addresses (NAT64 64:ff9b::/96 and site-local fec0::/10 are outside 2000::/3 already).
+	v6 := ip.To16()
+	if v6 == nil || v6[0]&0xE0 != 0x20 {
+		return false
+	}
+	switch {
+	case v6[0] == 0x20 && v6[1] == 0x01 && v6[2]&0xFE == 0: // 2001::/23 (Teredo and other protocol assignments)
+	case v6[0] == 0x20 && v6[1] == 0x01 && v6[2] == 0x0d && v6[3] == 0xb8: // 2001:db8::/32 documentation
+	case v6[0] == 0x20 && v6[1] == 0x02: // 2002::/16 6to4 (an IPv4 address inside)
+	case v6[0] == 0x3f && v6[1] == 0xff && v6[2]&0xF0 == 0: // 3fff::/20 documentation
+	default:
+		return true
+	}
+	return false
 }
 
 // proxyClient is the client /api/get and /api/put fetch with. The address the page gives is
@@ -240,19 +264,30 @@ func publicIP(ip net.IP) bool {
 //   - an upload (PUT) follows no redirect, a download follows at most five and each hop must
 //     pass httpsURL again;
 //   - a connection is only made to a public address, whatever name it was reached by
-//     (checked after DNS, at connect time). Tests talk to the stand-in on 127.0.0.1. When a
-//     proxy is set in the environment the connection goes to the proxy, which may well be on
-//     the local network, so there the check is left to the redirect rule.
+//     (checked after DNS, at connect time). Tests talk to the stand-in on 127.0.0.1. The one
+//     exception is a connection to the proxy the environment names for that very request
+//     (a company proxy is usually on the local network); every direct connection, also to a
+//     NO_PROXY host, is checked.
 func (s *server) proxyClient() *http.Client {
-	viaProxy := false
-	for _, k := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"} {
-		if os.Getenv(k) != "" {
-			viaProxy = true
+	var proxies sync.Map // "host:port" of the proxies the environment gave for a request
+	proxyFor := func(req *http.Request) (*url.URL, error) {
+		u, err := http.ProxyFromEnvironment(req)
+		if err == nil && u != nil {
+			port := u.Port()
+			if port == "" {
+				port = map[string]string{"https": "443", "socks5": "1080", "socks5h": "1080"}[u.Scheme]
+				if port == "" {
+					port = "80"
+				}
+			}
+			proxies.Store(net.JoinHostPort(u.Hostname(), port), true)
 		}
+		return u, err
 	}
-	dialer := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}
-	dialer.Control = func(network, address string, _ syscall.RawConn) error {
-		if s.testMode || viaProxy {
+	plain := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}
+	checked := &net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}
+	checked.Control = func(network, address string, _ syscall.RawConn) error {
+		if s.testMode {
 			return nil
 		}
 		host, _, err := net.SplitHostPort(address)
@@ -261,10 +296,16 @@ func (s *server) proxyClient() *http.Client {
 		}
 		return nil
 	}
+	dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		if _, ok := proxies.Load(addr); ok {
+			return plain.DialContext(ctx, network, addr)
+		}
+		return checked.DialContext(ctx, network, addr)
+	}
 	return &http.Client{
 		Timeout: 180 * time.Second,
 		Transport: &http.Transport{
-			Proxy: http.ProxyFromEnvironment, DialContext: dialer.DialContext, ForceAttemptHTTP2: true,
+			Proxy: proxyFor, DialContext: dial, ForceAttemptHTTP2: true,
 			TLSHandshakeTimeout: 15 * time.Second, IdleConnTimeout: 90 * time.Second, MaxIdleConns: 8,
 		},
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
