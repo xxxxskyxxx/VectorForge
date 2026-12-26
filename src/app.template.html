@@ -1,0 +1,1179 @@
+<title>VectorForge</title>
+<meta name="claude:search" content="VectorForge turns an image into layered vector paths, one layer per color, and saves Adobe Illustrator .ai, SVG, EPS and PDF files. Open or drop an image, tune colors, curve smoothing and corner settings, then export. It can also generate an illustration with Higgsfield and vectorize it. An image tracer and vectorizer in an Adobe-style workspace.">
+<!--VF_BOOT-->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Source+Code+Pro:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Layout: Adobe-style workspace — app bar on top, artboard on the pasteboard at left (kept in
+   view), a stack of collapsible panels at right; on phones the artboard comes first. */
+:root {
+  --app: #F8F8F8; --paste: #E6E6E6; --panel: #FFFFFF; --field: #FFFFFF; --hover: #EDEDED;
+  --line: #D5D5D5; --line-strong: #909090; --ink: #222222; --muted: #6D6D6D;
+  --accent: #0265DC; --accent-hover: #0054B6; --on-accent: #FFFFFF; --focus: #0265DC; --selected: #E0EEFF;
+  --good: #12805C; --bad: #D31510; --check-a: #FFFFFF; --check-b: #E6E6E6;
+  --font: "Source Sans 3", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace;
+  --ctl: 32px; --r: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --app: #262626; --paste: #1D1D1D; --panel: #323232; --field: #262626; --hover: #3F3F3F;
+  --line: #545454; --line-strong: #909090; --ink: #EBEBEB; --muted: #B2B2B2;
+  --accent: #1473E6; --accent-hover: #2680EB; --on-accent: #FFFFFF; --focus: #4B9CF5; --selected: #1D3F6B;
+  --good: #4BCCA2; --bad: #FF7B82; --check-a: #3A3A3A; --check-b: #2C2C2C; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --app: #262626; --paste: #1D1D1D; --panel: #323232; --field: #262626; --hover: #3F3F3F;
+  --line: #545454; --line-strong: #909090; --ink: #EBEBEB; --muted: #B2B2B2;
+  --accent: #1473E6; --accent-hover: #2680EB; --on-accent: #FFFFFF; --focus: #4B9CF5; --selected: #1D3F6B;
+  --good: #4BCCA2; --bad: #FF7B82; --check-a: #3A3A3A; --check-b: #2C2C2C; color-scheme: dark }
+@media (max-width: 899px) { :root { --ctl: 40px; } }
+
+* { box-sizing: border-box; }
+body { background: var(--app); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+.ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.app { max-width: 1280px; margin: 0 auto; padding-block: 0 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 12px; }
+.appbar { display: flex; align-items: center; gap: 10px; min-height: 52px; border-bottom: 1px solid var(--line); flex-wrap: wrap; padding-block: 8px; }
+.logo { width: 30px; height: 30px; border-radius: 7px; background: #331A00; box-shadow: inset 0 0 0 1.5px #FF9A1F; color: #FF9A1F; display: grid; place-items: center; flex: none; }
+.logo .ic { width: 24px; height: 24px; }
+h1 { font-size: 16px; font-weight: 700; margin: 0; }
+.appbar p { margin: 0; color: var(--muted); font-size: 13px; flex: 1 1 200px; min-width: 0; }
+.appbar .actions { display: flex; gap: 8px; margin-left: auto; }
+
+.work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (min-width: 900px) { .work { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+  .canvascol { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); } }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* buttons */
+.btn { height: var(--ctl); padding: 0 14px; border-radius: 99px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink);
+  font: inherit; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.cta { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.cta:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.quiet { border-color: transparent; font-weight: 600; }
+.btn.icon { width: var(--ctl); padding: 0; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn:disabled:hover { background: transparent; } .btn.cta:disabled:hover { background: var(--accent); }
+label.btn { user-select: none; }
+
+/* segmented control */
+.seg { display: flex; background: var(--paste); border-radius: var(--r); padding: 2px; gap: 2px; }
+.seg button { flex: 1; height: calc(var(--ctl) - 4px); border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-weight: 600; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; min-width: 0; padding: 0 8px; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+
+/* artboard */
+.canvas { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.stage { position: relative; border-radius: 6px; overflow: hidden; min-height: 180px; padding: 12px; background: var(--paste); display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.stage svg, .stage img { display: block; width: 100%; height: auto; max-height: 66vh; box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  background: conic-gradient(var(--check-b) 25%, var(--check-a) 0 50%, var(--check-b) 0 75%, var(--check-a) 0) 0 0 / 16px 16px; }
+.stage.drag { outline: 2px dashed var(--focus); outline-offset: -6px; }
+.stage svg { touch-action: none; }
+.stage.zoomed svg { cursor: grab; } .stage.panning svg { cursor: grabbing; }
+.stage .pts circle { r: var(--pr, 3px); stroke-width: var(--pw, 1px); fill: #fff; stroke: #1473E6; }
+.stage .pts path { fill: none; stroke: #1473E6; stroke-width: var(--pw, 1px); }
+.viewbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted, inherit); }
+.viewbar button { font: inherit; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.viewbar button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.viewbar output { min-width: 48px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.viewbar small { margin-left: auto; opacity: .75; }
+.bar { height: 2px; background: transparent; border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
+.credit { display: flex; flex-direction: column; gap: 1px; padding: 12px 6px 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.credit b { font-weight: 600; color: var(--ink); }
+.credit a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
+.credit a:hover { color: var(--ink); }
+.stats { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding: 0 4px 2px; align-items: center; }
+.stats b { color: var(--ink); font-weight: 600; font-family: var(--mono); font-size: 12px; }
+.badge { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--paste); color: var(--ink); font-weight: 600; }
+
+/* panels */
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+.panel > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 40px; font-weight: 700; font-size: 14px; user-select: none; }
+.panel > summary::-webkit-details-marker { display: none; }
+.panel > summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); margin-left: auto; margin-right: 4px; transition: transform .12s; }
+.panel[open] > summary::after { transform: rotate(45deg); }
+.panel > summary:has(.aside)::after { margin-left: 10px; }
+.panel > summary .aside { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); }
+.panel[open] > summary { border-bottom: 1px solid var(--line); }
+.body { padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+/* fields */
+select, textarea.txt, input.txt { font: inherit; font-size: 14px; color: var(--ink); background: var(--field); border: 1px solid var(--line-strong); border-radius: var(--r); }
+select { height: var(--ctl); padding: 0 8px; min-width: 0; }
+textarea.txt, input.txt { width: 100%; padding: 7px 10px; }
+textarea.txt { resize: vertical; min-height: 76px; }
+.ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; align-items: center; }
+.ctl label { font-size: 13px; }
+.ctl output { font-family: var(--mono); font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; height: 24px; }
+.ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.check input { accent-color: var(--accent); margin-top: 3px; width: 14px; height: 14px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.fields > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fields select { width: 100%; }
+.choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice label { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; font-weight: 600; font-size: 13px; min-width: 0; }
+.choice label small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice label:has(input:checked) { border-color: var(--accent); background: var(--selected); }
+.choice label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* layers */
+.layers { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.layers li { display: grid; grid-template-columns: 28px 20px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 10px 3px 4px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.layers li:last-child { border-bottom: 0; }
+.layers li.off .sw, .layers li.off .nm, .layers li.off .num { opacity: .4; }
+.layers .eye { width: 28px; height: 28px; border: 0; background: transparent; color: var(--ink); border-radius: 6px; cursor: pointer; display: grid; place-items: center; padding: 0; }
+.layers .eye:hover { background: var(--hover); }
+.sw { width: 20px; height: 20px; border-radius: 4px; border: 1px solid var(--line-strong); }
+.layers .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layers .num { color: var(--muted); text-align: right; min-width: 3.4em; }
+
+/* export */
+.lang { display: inline-flex; align-items: stretch; height: var(--ctl); border: 1px solid var(--line-strong); border-radius: 99px; overflow: hidden; }
+.lang button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 600; padding: 0 11px; cursor: pointer; }
+.lang button + button { border-left: 1px solid var(--line); }
+.lang button[aria-pressed="true"] { background: var(--ink); color: var(--app); }
+.lang button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.savewrap { position: relative; }
+.popover { position: absolute; right: 0; top: calc(100% + 8px); width: min(400px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.22); padding: 12px; display: flex; flex-direction: column; gap: 10px; z-index: 30; }
+.popover[hidden] { display: none; }
+.pophead { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pophead b { font-size: 14px; }
+.popover #msg:empty { display: none; }
+.popover textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 11px; }
+.exports { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.exp { border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--ink); font: inherit; cursor: pointer; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.exp:hover { background: var(--hover); border-color: var(--line-strong); }
+.exp b { font-family: var(--mono); font-weight: 500; font-size: 13px; }
+.exp span { font-size: 11px; color: var(--muted); }
+.exp.main { border-color: var(--accent); background: var(--selected); }
+#msg, #hf-msg { font-size: 13px; min-height: 1.5em; margin: 0; overflow-wrap: anywhere; }
+#msg.ok, #hf-msg.ok, #hf-state.ok { color: var(--good); } #msg.err, #hf-msg.err, #hf-state.err { color: var(--bad); }
+textarea#code { width: 100%; height: 110px; font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-radius: var(--r); background: var(--field); color: var(--ink); padding: 8px; }
+
+/* higgsfield */
+.sprites { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+.sprites button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; padding: 0; cursor: pointer; background-color: var(--paste); background-repeat: no-repeat; position: relative; }
+.sprites button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sprites button[aria-pressed="true"]::after { content: "✓"; position: absolute; right: 3px; top: 2px; font-size: 11px; line-height: 1.3; color: var(--on-accent); background: var(--accent); border-radius: 99px; padding: 0 4px; }
+.sprites button:disabled { opacity: .35; cursor: default; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.shots button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; padding: 0; overflow: hidden; cursor: pointer; background: var(--paste); }
+.shots button:hover { border-color: var(--accent); }
+.shots img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#hf-files .t { position: relative; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--paste); }
+#hf-files .x { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border: 0; border-radius: 99px; background: rgba(20, 20, 20, .72); color: #FFFFFF; cursor: pointer; padding: 0; display: grid; place-items: center; }
+#hf-files .x .ic { width: 14px; height: 14px; }
+#toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: min(560px, calc(100% - 32px)); background: var(--ink); color: var(--app); padding: 10px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.25); z-index: 20; }
+#toast.err { background: var(--bad); color: #FFFFFF; }
+@media (prefers-reduced-motion: reduce) { .bar i, .panel > summary::after { transition: none; } }
+</style>
+/*__ICONS__*/
+
+<div class="app">
+  <header class="appbar">
+    <span class="logo"><svg class="ic"><use href="#i-logo"/></svg></span>
+    <h1>VectorForge</h1>
+    <p>이미지를 색상별 레이어의 패스로 바꿔 일러스트레이터 파일로 저장합니다</p>
+    <div class="actions">
+      <button type="button" class="btn" id="plugin-install" hidden title="일러스트레이터에 VectorForge 패널을 설치합니다"><svg class="ic"><use href="#i-place"/></svg>플러그인 설치</button>
+      <div class="savewrap">
+        <button type="button" class="btn cta" id="save-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="save-menu" title="저장 형식 고르기 (Ctrl+S)"><svg class="ic"><use href="#i-download"/></svg>저장</button>
+        <div id="save-menu" class="popover" role="dialog" aria-label="저장 형식" hidden>
+          <div class="pophead"><b>저장 형식</b><span class="hint">색상마다 레이어가 나뉩니다</span></div>
+          <div class="exports">
+            <button type="button" class="exp main" data-fmt="ai"><svg class="ic"><use href="#i-save"/></svg><b>.ai</b><span>레이어 포함</span></button>
+            <button type="button" class="exp" data-fmt="svg"><svg class="ic"><use href="#i-pen"/></svg><b>.svg</b><span>웹 · 범용</span></button>
+            <button type="button" class="exp" data-fmt="pdf"><svg class="ic"><use href="#i-layers"/></svg><b>.pdf</b><span>레이어 포함</span></button>
+            <button type="button" class="exp" data-fmt="eps"><svg class="ic"><use href="#i-outline"/></svg><b>.eps</b><span>인쇄 · 구버전</span></button>
+            <button type="button" class="exp" data-fmt="zip"><svg class="ic"><use href="#i-zip"/></svg><b>.zip</b><span>네 형식 모두</span></button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn" id="copy"><svg class="ic"><use href="#i-copy"/></svg>SVG 코드 복사</button>
+            <span class="hint">일러스트레이터에 바로 붙여넣을 수 있습니다</span>
+          </div>
+          <p id="msg" role="status"></p>
+          <textarea id="code" hidden readonly aria-label="SVG 코드"></textarea>
+          <p class="hint" id="hostnote" hidden>이 화면에서는 .ai와 .eps를 직접 내려받을 수 없어 ZIP으로 감싸 저장합니다. 압축을 풀면 원래 파일이 나옵니다.</p>
+        </div>
+      </div>
+      <div class="lang" role="group" aria-label="언어 · Language" data-noi18n>
+        <button type="button" data-lang="ko" aria-pressed="true" lang="ko">한국어</button>
+        <button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
+      </div>
+      <button type="button" class="btn icon quiet" id="theme" aria-label="밝은 화면 / 어두운 화면 전환" title="밝은 화면 / 어두운 화면 전환"><svg class="ic"><use id="theme-ic" href="#i-moon"/></svg></button>
+    </div>
+  </header>
+
+  <div class="work">
+    <div class="col canvascol">
+      <div class="canvas">
+        <div class="seg" role="group" aria-label="미리보기 방식">
+          <button type="button" id="tab-vector" aria-pressed="true"><svg class="ic"><use href="#i-pen"/></svg>벡터</button>
+          <button type="button" id="tab-outline" aria-pressed="false"><svg class="ic"><use href="#i-outline"/></svg>아웃라인</button>
+          <button type="button" id="tab-source" aria-pressed="false"><svg class="ic"><use href="#i-image"/></svg>원본</button>
+        </div>
+        <div class="viewbar">
+          <button type="button" id="pts-btn" aria-pressed="false">점 보기</button>
+          <button type="button" id="zoom-out" aria-label="축소">−</button><output id="zoom-v">100%</output><button type="button" id="zoom-in" aria-label="확대">+</button>
+          <button type="button" id="zoom-fit">맞춤</button>
+          <small>휠로 확대·축소, 드래그로 이동, 더블클릭으로 맞춤</small>
+        </div>
+        <div class="stage" id="stage" aria-live="polite"></div>
+        <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+        <div class="stats">
+          <span id="srcname" class="badge">샘플 이미지</span>
+          <span>크기 <b id="st-size">–</b></span><span>레이어 <b id="st-layers">–</b></span>
+          <span>패스 <b id="st-paths">–</b></span><span>앵커 <b id="st-anchors">–</b></span><span>처리 <b id="st-ms">–</b></span>
+        </div>
+      </div>
+      <footer class="credit">
+        <span>Made by <b>joycg</b> (joycg@naver.com)</span>
+        <a href="https://cafe.naver.com/xxxsky" target="_blank" rel="noopener" data-link="cafe">https://cafe.naver.com/xxxsky</a>
+        <a href="https://youtube.com/joycg" target="_blank" rel="noopener" data-link="youtube">https://youtube.com/joycg</a>
+      </footer>
+    </div>
+
+    <div class="col">
+      <details class="panel" open>
+        <summary><svg class="ic"><use href="#i-image"/></svg>이미지</summary>
+        <div class="body">
+          <div class="seg" role="group" aria-label="이미지 가져오는 방법" id="src-tabs" hidden>
+            <button type="button" id="src-tab-file" aria-pressed="true"><svg class="ic"><use href="#i-open"/></svg>파일에서</button>
+            <button type="button" id="src-tab-hf" aria-pressed="false" hidden><svg class="ic"><use href="#i-sparkle"/></svg>힉스필드 생성</button>
+          </div>
+          <div id="pane-file" class="col">
+            <div class="row">
+              <label class="btn cta" for="file"><svg class="ic"><use href="#i-open"/></svg>이미지 · AI 열기</label>
+              <input type="file" id="file" accept="image/*,.ai,.pdf,application/pdf,application/postscript,application/illustrator" hidden>
+              <button type="button" class="btn" id="sample"><svg class="ic"><use href="#i-refresh"/></svg>샘플</button>
+            </div>
+            <p class="hint">PNG · JPG · WebP · GIF. 미리보기에 끌어다 놓거나 붙여넣어도 됩니다. 이미지는 이 기기 안에서만 처리됩니다.</p>
+            <p class="hint">AI 파일(.ai)을 열면 모양은 그대로 두고 복잡하게 찍힌 점만 정리합니다. 면과 선 모두 직선은 직선으로, 원은 네 점으로, 모서리는 한 점으로 다시 놓습니다.</p>
+          </div>
+          <div id="hf" class="col" hidden>
+            <div class="row">
+              <button type="button" class="btn" id="hf-login"><svg class="ic"><use href="#i-user"/></svg><span id="hf-login-t">힉스필드 로그인 확인</span></button>
+              <span class="hint" id="hf-state">확인 전</span>
+              <button type="button" class="btn quiet" id="hf-logout" style="margin-left:auto" hidden>로그아웃</button>
+            </div>
+            <p class="hint" id="hf-note">Claude에 연결된 힉스필드 계정으로 이미지를 만듭니다. API 키는 필요 없고, 크레딧은 그 계정에서 차감됩니다.</p>
+            <div id="hf-wait" class="col" hidden>
+              <p class="hint ok">브라우저에 힉스필드 로그인 창을 열었습니다. 로그인하고 허용을 누르면 여기로 자동으로 이어집니다.</p>
+              <div class="row">
+                <button type="button" class="btn" id="hf-reopen"><svg class="ic"><use href="#i-user"/></svg>로그인 창 다시 열기</button>
+                <button type="button" class="btn quiet" id="hf-cancel">취소</button>
+              </div>
+              <label class="lbl" for="hf-authurl">창이 안 보이면 이 주소를 복사해 브라우저 주소창에 붙여넣으세요</label>
+              <input class="txt" type="text" id="hf-authurl" readonly spellcheck="false">
+            </div>
+            <div id="hf-body" class="col" hidden>
+              <label class="lbl" for="hf-prompt">프롬프트</label>
+              <textarea class="txt" id="hf-prompt" placeholder="예: 노을 지는 바닷가 절벽 위의 등대, 갈매기 세 마리"></textarea>
+              <label class="check"><input type="checkbox" id="hf-vec" checked> 벡터화에 유리한 스타일 문구 덧붙이기 (플랫 컬러, 선명한 경계, 그러데이션 없음)</label>
+              <div class="fields">
+                <div style="grid-column: 1 / -1"><label class="lbl" for="hf-model">모델</label>
+                  <select id="hf-model"></select></div>
+                <div><label class="lbl" for="hf-aspect">비율</label>
+                  <select id="hf-aspect"><option>1:1</option><option>4:3</option><option>3:4</option><option>3:2</option><option>2:3</option><option>16:9</option><option>9:16</option></select></div>
+                <div id="hf-res-wrap"><label class="lbl" for="hf-res">해상도</label>
+                  <select id="hf-res"><option value="1k">1K</option><option value="2k">2K</option><option value="4k">4K</option></select></div>
+                <div id="hf-q-wrap"><label class="lbl" for="hf-q">품질</label>
+                  <select id="hf-q"><option value="low">낮음</option><option value="medium" selected>보통</option><option value="high">높음</option></select></div>
+              </div>
+              <input class="txt" type="text" id="hf-model-id" placeholder="힉스필드 모델 ID (예: soul_2)" hidden spellcheck="false">
+              <div class="row" id="hf-lib-row">
+                <button type="button" class="btn" id="hf-lib"><svg class="ic"><use href="#i-library"/></svg>레퍼런스 고르기</button>
+                <span class="hint" id="hf-refcount">내 힉스필드 이미지에서 최대 4장</span>
+              </div>
+              <div class="sprites" id="hf-refs" hidden></div>
+              <div class="row" id="hf-fileref-row" hidden>
+                <label class="btn" for="hf-reffile"><svg class="ic"><use href="#i-open"/></svg>레퍼런스 파일 추가</label>
+                <input type="file" id="hf-reffile" accept="image/png,image/jpeg,image/webp" multiple hidden>
+                <span class="hint" id="hf-filecount">PNG · JPG · WebP, 최대 10장</span>
+              </div>
+              <div class="shots" id="hf-files" hidden></div>
+              <div class="row">
+                <button type="button" class="btn cta" id="hf-go"><svg class="ic"><use href="#i-sparkle"/></svg>생성 후 벡터 변환</button>
+                <button type="button" class="btn" id="hf-cost"><svg class="ic"><use href="#i-coin"/></svg>예상 크레딧</button>
+              </div>
+              <p id="hf-msg" role="status"></p>
+              <div class="shots" id="hf-results" hidden></div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="panel" open>
+        <summary><svg class="ic"><use href="#i-sliders"/></svg>추적 설정</summary>
+        <div class="body">
+          <div>
+            <span class="lbl">프리셋</span>
+            <div class="seg" role="group" aria-label="프리셋" id="presets">
+              <button type="button" data-preset="logo" aria-pressed="false">로고·아이콘</button>
+              <button type="button" data-preset="illust" aria-pressed="true">일러스트</button>
+              <button type="button" data-preset="photo" aria-pressed="false">사진</button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="shapes" checked> <span><b>도형 유지</b> — 직선은 직선으로, 원은 네 점으로, 모서리와 직선·곡선이 만나는 곳은 한 점으로 만듭니다. 곡선에는 위·아래·왼쪽·오른쪽 꼭짓점에만 점을 둡니다(원 4점, 반원 1점).</span></label>
+          <div class="ctl"><label for="colors">색상 수 (레이어 수)</label><output id="o-colors"></output>
+            <input type="range" id="colors" min="2" max="32" step="1" value="14"></div>
+          <div class="ctl"><label for="tol">곡선 단순화</label><output id="o-tol"></output>
+            <input type="range" id="tol" min="0.4" max="4" step="0.1" value="0.8">
+            <small>낮을수록 원본에 가깝고 앵커가 많아집니다</small></div>
+          <div class="ctl"><label for="corner">모서리 판정 각도</label><output id="o-corner"></output>
+            <input type="range" id="corner" min="25" max="120" step="5" value="60">
+            <small>이보다 급하게 꺾이면 모서리 점으로 둡니다</small></div>
+          <div class="ctl"><label for="speck">잡티 제거</label><output id="o-speck"></output>
+            <input type="range" id="speck" min="0" max="200" step="2" value="8">
+            <small>이 면적보다 작은 조각은 주변 색에 합칩니다. 작은 형태가 사라지면 낮추세요</small></div>
+          <div class="ctl"><label for="bump">잔굴곡 펴기</label><output id="o-bump"></output>
+            <input type="range" id="bump" min="0" max="6" step="0.5" value="0" disabled>
+            <small>AI 파일 전용. 이 크기보다 작은 요철을 매끈한 곡선으로 폅니다. 모양이 달라지면 낮추세요</small></div>
+          <div class="ctl"><label for="blur">노이즈 완화</label><output id="o-blur"></output>
+            <input type="range" id="blur" min="0" max="4" step="1" value="0">
+            <small>그러데이션·JPG 얼룩이 지저분하게 잡힐 때 올립니다</small></div>
+          <div class="row">
+            <label class="lbl" for="res">처리 해상도</label>
+            <select id="res"><option value="512">512px (빠름)</option><option value="1024">1024px</option><option value="1536" selected>1536px</option><option value="2048">2048px (정밀)</option></select>
+          </div>
+          <div class="choice" role="radiogroup" aria-label="레이어 겹침 방식">
+            <label><input type="radio" name="mode" id="mode-stacked" value="stacked" checked>겹쳐 쌓기<small>아래 레이어가 위 레이어 밑까지 이어져 틈이 없습니다</small></label>
+            <label><input type="radio" name="mode" id="mode-cutout" value="cutout">맞대어 자르기<small>색 영역이 서로 겹치지 않는 조각이 됩니다</small></label>
+          </div>
+        </div>
+      </details>
+
+      <details class="panel" open>
+        <summary><svg class="ic"><use href="#i-layers"/></svg>레이어<span class="aside" id="lay-count"></span></summary>
+        <div class="body">
+          <ul class="layers" id="layers"></ul>
+          <p class="hint">눈 아이콘을 끄면 미리보기와 내보내기에서 빠집니다. 목록 위쪽이 맨 아래 레이어입니다.</p>
+        </div>
+      </details>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden></div>
+
+<script id="vf-i18n">
+/*__I18N__*/
+</script>
+<script id="vf-engine">
+/*__ENGINE__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var EXE = window.VF_HOST === 'exe';
+  var state = { src: null, vec: null, srcUrl: null, name: 'sample', doc: null, view: 'vector', pts: false, zoom: { z: 1, x: 0, y: 0 }, job: 0, worker: null, timer: null, t0: 0, hosted: !!window.claude, dl: null };
+  var PRESETS = {
+    illust: { colors: 14, tol: 0.8, corner: 60, speck: 8, blur: 0 },
+    logo: { colors: 6, tol: 0.6, corner: 50, speck: 4, blur: 0 },
+    photo: { colors: 24, tol: 1.4, corner: 70, speck: 40, blur: 2 }
+  };
+  var IDS = ['colors', 'tol', 'corner', 'speck', 'blur'];
+
+  /* ---------- sample artwork (drawn here, not a user image) ---------- */
+  function drawSample() {
+    var c = document.createElement('canvas'); c.width = 960; c.height = 720;
+    var g = c.getContext('2d');
+    var bands = ['#F6C177', '#F2A66B', '#E8845F', '#C9627A', '#7A4B8C'];
+    bands.forEach(function (col, i) { g.fillStyle = col; g.fillRect(0, i * 96, 960, i === 4 ? 340 : 100); });
+    g.fillStyle = '#FFE9B8'; g.beginPath(); g.arc(660, 300, 110, 0, 7); g.fill();
+    g.fillStyle = '#FFF7E3'; g.beginPath(); g.arc(660, 300, 62, 0, 7); g.fill();
+    function hill(col, base, amp, f, ph) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 720); for (var x = 0; x <= 960; x += 8) g.lineTo(x, base + amp * Math.sin(x / f + ph)); g.lineTo(960, 720); g.fill(); }
+    hill('#4B3A6B', 470, 46, 120, 0.6); hill('#2F2B55', 540, 34, 85, 2.1);
+    g.fillStyle = '#1B2A4A'; g.fillRect(0, 600, 960, 120);
+    g.fillStyle = '#F2A66B'; for (var i = 0; i < 6; i++) { g.beginPath(); g.ellipse(660 + (i % 2 ? 26 : -18), 622 + i * 15, 92 - i * 12, 5, 0, 0, 7); g.fill(); }
+    // lighthouse
+    g.fillStyle = '#F4F1EC'; g.beginPath(); g.moveTo(232, 600); g.lineTo(254, 300); g.lineTo(318, 300); g.lineTo(340, 600); g.fill();
+    g.fillStyle = '#D9483B'; [[250, 352, 72, 46], [243, 448, 86, 46], [236, 544, 100, 40]].forEach(function (r) { g.fillRect(r[0], r[1], r[2], r[3]); });
+    g.fillStyle = '#1B2A4A'; g.fillRect(244, 284, 84, 18); g.fillRect(262, 232, 48, 52);
+    g.fillStyle = '#FFE9B8'; g.fillRect(270, 242, 32, 34);
+    g.fillStyle = '#D9483B'; g.beginPath(); g.moveTo(254, 232); g.lineTo(286, 190); g.lineTo(318, 232); g.fill();
+    g.fillStyle = '#1B2A4A'; g.beginPath(); g.ellipse(286, 606, 150, 22, 0, 0, 7); g.fill();
+    // birds
+    g.strokeStyle = '#1B2A4A'; g.lineWidth = 5; g.lineCap = 'round';
+    [[470, 170, 26], [540, 130, 20], [430, 110, 16]].forEach(function (b) { g.beginPath(); g.moveTo(b[0] - b[2], b[1]); g.quadraticCurveTo(b[0] - b[2] / 2, b[1] - b[2] * 0.7, b[0], b[1]); g.quadraticCurveTo(b[0] + b[2] / 2, b[1] - b[2] * 0.7, b[0] + b[2], b[1]); g.stroke(); });
+    return c;
+  }
+
+  /* ---------- source handling ---------- */
+  function setSource(canvasOrImg, w, h, name, label) {
+    state.src = { el: canvasOrImg, w: w, h: h }; state.vec = null; vecMode(false); state.zoom = { z: 1, x: 0, y: 0 };
+    state.name = (name || 'image').replace(/\.[^.]+$/, '').replace(/[^\w\-가-힣]+/g, '_').slice(0, 60) || 'image';
+    $('srcname').textContent = label;
+    try { state.srcUrl = canvasOrImg.toDataURL ? canvasOrImg.toDataURL('image/png') : canvasOrImg.src; } catch (e) { state.srcUrl = null; }
+    run();
+  }
+  /* an Illustrator file: its paths are read and their anchors laid again (no tracing) */
+  function isVector(file) { return /\.(ai|pdf)$/i.test(file.name || '') || /^application\/(pdf|postscript|illustrator)/.test(file.type || ''); }
+  function vecMode(on) { ['colors', 'blur', 'mode-stacked', 'mode-cutout'].forEach(function (id) { $(id).disabled = on; }); $('bump').disabled = !on; }
+  function loadVector(file) {
+    var job = ++state.job;
+    say('AI 파일을 읽는 중…'); progress(0.1);
+    file.arrayBuffer().then(function (buf) { return VF.readVector(new Uint8Array(buf)); }).then(function (vec) {
+      if (job !== state.job) return;
+      state.vec = vec; state.src = null; state.srcUrl = null; vecMode(true); state.zoom = { z: 1, x: 0, y: 0 };
+      state.name = (file.name || 'vector').replace(/\.[^.]+$/, '').replace(/[^\w\-가-힣]+/g, '_').slice(0, 60) || 'vector';
+      $('srcname').textContent = file.name || 'AI';
+      run();
+    }, function (e) { if (job === state.job) { progress(0); say((e && e.message) || 'AI 파일을 읽지 못했습니다.', 'err'); } });
+  }
+  function loadFile(file) {
+    if (file && isVector(file)) { loadVector(file); return; }
+    if (!file || !/^image\//.test(file.type)) { say('이미지나 AI 파일만 불러올 수 있습니다. PNG, JPG, AI 파일을 선택하세요.', 'err'); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () { setSource(img, img.naturalWidth, img.naturalHeight, file.name || 'image', file.name || '붙여넣은 이미지'); };
+    img.onerror = function () { say('이 파일은 열 수 없습니다. 다른 형식으로 저장해 다시 시도하세요.', 'err'); };
+    img.src = url;
+  }
+  function options() {
+    var res = +$('res').value, s = state.src, k = Math.min(1, res / Math.max(s.w, s.h));
+    var pw = Math.max(1, Math.round(s.w * k)), ph = Math.max(1, Math.round(s.h * k));
+    return { pw: pw, ph: ph, opts: { colors: +$('colors').value, tolerance: +$('tol').value, cornerAngle: +$('corner').value, despeckle: +$('speck').value, blur: +$('blur').value,
+      mode: $('mode-cutout').checked ? 'cutout' : 'stacked', scale: s.w / pw, shapes: $('shapes').checked } };
+  }
+
+  /* ---------- worker ---------- */
+  function makeWorker() {
+    try {
+      var code = $('vf-engine').textContent + '\nself.onmessage=function(e){var m=e.data;try{var cb=function(p,t){self.postMessage({job:m.job,p:p,t:t});};var d=m.vec?VF.simplify(m.vec,m.opts,cb):VF.vectorize({data:new Uint8ClampedArray(m.buf),width:m.w,height:m.h},m.opts,cb);self.postMessage({job:m.job,doc:d});}catch(err){self.postMessage({job:m.job,error:String(err&&err.message||err)});}};';
+      return new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    } catch (e) { return null; }
+  }
+  function run() {
+    var vec = state.vec, o, id;
+    if (vec) o = { opts: { tolerance: +$('tol').value, cornerAngle: +$('corner').value, despeckle: +$('speck').value, shapes: $('shapes').checked, work: +$('res').value, bump: +$('bump').value } };
+    else {
+      if (!state.src) return;
+      o = options(); var cv = document.createElement('canvas'); cv.width = o.pw; cv.height = o.ph;
+      var g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+      g.drawImage(state.src.el, 0, 0, o.pw, o.ph);
+      try { id = g.getImageData(0, 0, o.pw, o.ph); } catch (e) { say('이미지를 읽지 못했습니다.', 'err'); return; }
+    }
+    function work() { return vec ? VF.simplify(vec, o.opts) : VF.vectorize(id, o.opts); }
+    var job = ++state.job; state.t0 = performance.now(); progress(0.02);
+    if (state.worker) { state.worker.terminate(); state.worker = null; }
+    var w = makeWorker();
+    function done(doc) {
+      if (job !== state.job) return;
+      state.doc = doc; progress(1); setTimeout(function () { if (job === state.job) progress(0); }, 400);
+      $('st-ms').textContent = Math.round(performance.now() - state.t0) + 'ms';
+      renderLayers(); render();
+      if (vec) {
+        var sk = vec.skipped, left = sk.gradient + sk.image + sk.text > 0;
+        say('점 ' + vec.anchors.toLocaleString() + '개를 ' + VF.stats(doc).anchors.toLocaleString() + '개로 정리했습니다.' + (left ? ' 그러데이션·글자·사진은 불러오지 않았습니다.' : ''), 'ok');
+      }
+    }
+    if (w) {
+      state.worker = w;
+      w.onmessage = function (e) {
+        var m = e.data; if (m.job !== state.job) return;
+        if (m.error) { say('변환 중 오류가 났습니다: ' + m.error, 'err'); progress(0); }
+        else if (m.doc) done(m.doc); else progress(m.p);
+      };
+      w.onerror = function () { state.worker = null; setTimeout(function () { done(work()); }, 0); };
+      if (vec) w.postMessage({ job: job, vec: vec, opts: o.opts }); else w.postMessage({ job: job, buf: id.data.buffer, w: o.pw, h: o.ph, opts: o.opts }, [id.data.buffer]);
+    } else setTimeout(function () { try { done(work()); } catch (e) { say('변환 중 오류가 났습니다: ' + e.message, 'err'); } }, 20);
+  }
+  function schedule() { clearTimeout(state.timer); state.timer = setTimeout(run, 220); }
+  function progress(p) { $('bar').style.width = Math.round(p * 100) + '%'; }
+
+  /* ---------- rendering ---------- */
+  function render() {
+    var st = $('stage'), d = state.doc;
+    if (state.view === 'source') {
+      st.innerHTML = '';
+      if (state.vec) {                                           // the file as it was opened
+        var v0 = state.vec, o0 = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + v0.width + ' ' + v0.height + '" role="img" aria-label="원본 파일">'];
+        var sw0 = Math.max(v0.width, v0.height) / 900;
+        v0.objects.forEach(function (ob) {
+          var d0 = VF.pathData({ paths: ob.subs.map(function (q) { return { start: q.start, segs: q.segs, open: !q.closed }; }) });
+          o0.push(ob.stroke !== undefined ? '<path fill="none" stroke="rgb(' + ob.color.join(',') + ')" stroke-width="' + Math.max(ob.stroke, sw0).toFixed(2) + '" d="' + d0 + '"/>' :
+            '<path fill="rgb(' + ob.color.join(',') + ')" fill-rule="' + (ob.rule === 'eo' ? 'evenodd' : 'nonzero') + '" d="' + d0 + '"/>');
+        });
+        o0.push('</svg>'); st.innerHTML = o0.join('');
+      } else if (state.srcUrl && d) {                             // inside an svg, so that it zooms like the other views
+        st.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + d.width + ' ' + d.height + '" role="img" aria-label="원본 이미지"><image width="' + d.width + '" height="' + d.height + '" preserveAspectRatio="none"/></svg>';
+        st.querySelector('image').setAttribute('href', state.srcUrl);
+      } else if (state.srcUrl) { var im = new Image(); im.alt = '원본 이미지'; im.src = state.srcUrl; st.appendChild(im); }
+    } else if (d) {
+      var s = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + d.width + ' ' + d.height + '" role="img" aria-label="벡터 변환 결과">'];
+      var sw = Math.max(d.width, d.height) / 900;
+      d.layers.forEach(function (l) {
+        if (l.visible === false || !l.paths.length) return;
+        // a line thinner than the preview can show is drawn at the thinnest visible width (the saved file keeps its own)
+        s.push(state.view === 'outline' ? '<path fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke" d="' + VF.pathData(l) + '"/>' :
+          l.stroke !== undefined ? '<path fill="none" stroke="' + l.hex + '" stroke-width="' + Math.max(l.stroke, sw).toFixed(2) + '" d="' + VF.pathData(l) + '"/>' : '<path fill="' + l.hex + '" d="' + VF.pathData(l) + '"/>');
+      });
+      if (state.pts) {                                           // the anchors as they will be saved, over their paths
+        s.push('<g class="pts">');
+        d.layers.forEach(function (l) {
+          if (l.visible === false || !l.paths.length) return;
+          s.push('<path d="' + VF.pathData(l) + '"/>');
+          l.paths.forEach(function (P) {
+            var n = P.segs.length, k, g, c = '<circle cx="' + P.start[0].toFixed(2) + '" cy="' + P.start[1].toFixed(2) + '"/>';
+            for (k = 0; k < n; k++) {
+              g = P.segs[k];
+              if (k === n - 1 && !P.open && Math.abs(g[g.length - 2] - P.start[0]) < 1e-6 && Math.abs(g[g.length - 1] - P.start[1]) < 1e-6) break;
+              c += '<circle cx="' + g[g.length - 2].toFixed(2) + '" cy="' + g[g.length - 1].toFixed(2) + '"/>';
+            }
+            s.push(c);
+          });
+        });
+        s.push('</g>');
+      }
+      s.push('</svg>'); st.innerHTML = s.join('');
+    }
+    applyView();
+    if (d) {
+      var v = { layers: 0, paths: 0, anchors: 0 };
+      d.layers.forEach(function (l) { if (l.visible !== false) { v.layers++; v.paths += l.paths.length; v.anchors += l.anchors; } });
+      $('st-size').textContent = Math.round(d.width) + '×' + Math.round(d.height);
+      $('st-layers').textContent = v.layers; $('st-paths').textContent = v.paths.toLocaleString(); $('st-anchors').textContent = v.anchors.toLocaleString();
+    }
+  }
+  /* ---------- zoom and pan: the svg's viewBox is a window on the artwork ---------- */
+  function applyView() {
+    var svg = $('stage').querySelector('svg'), z = state.zoom, vb, W, H, m;
+    $('zoom-v').textContent = Math.round(z.z * 100) + '%'; $('stage').classList.toggle('zoomed', z.z > 1);
+    if (!svg) return;
+    if (!svg.__full) { vb = svg.getAttribute('viewBox').split(' '); svg.__full = [+vb[2], +vb[3]]; }
+    W = svg.__full[0]; H = svg.__full[1];
+    z.x = Math.max(0, Math.min(1 - 1 / z.z, z.x)); z.y = Math.max(0, Math.min(1 - 1 / z.z, z.y));
+    svg.setAttribute('viewBox', (z.x * W) + ' ' + (z.y * H) + ' ' + (W / z.z) + ' ' + (H / z.z));
+    m = svg.getScreenCTM();
+    if (m && m.a > 0) { svg.style.setProperty('--pr', (3.2 / m.a) + 'px'); svg.style.setProperty('--pw', (1.1 / m.a) + 'px'); }
+  }
+  function zoomAt(f, cx, cy) {                                   // cx, cy: a place on screen that stays where it is
+    var svg = $('stage').querySelector('svg'), z = state.zoom, m = svg && svg.getScreenCTM(); if (!m || !svg.__full) return;
+    var W = svg.__full[0], H = svg.__full[1], r = svg.getBoundingClientRect();
+    if (cx === undefined) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    var ux = (cx - m.e) / m.a, uy = (cy - m.f) / m.d, fx = (ux - z.x * W) / (W / z.z), fy = (uy - z.y * H) / (H / z.z);
+    z.z = Math.max(1, Math.min(64, z.z * f));
+    z.x = (ux - fx * W / z.z) / W; z.y = (uy - fy * H / z.z) / H; applyView();
+  }
+  (function () {
+    var st = $('stage'), drag = null;
+    st.addEventListener('wheel', function (e) { if (!st.querySelector('svg')) return; e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX, e.clientY); }, { passive: false });
+    st.addEventListener('pointerdown', function (e) {
+      var svg = st.querySelector('svg'), m = svg && svg.getScreenCTM(); if (!m || e.button !== 0 || state.zoom.z <= 1) return;
+      drag = { x: e.clientX, y: e.clientY, zx: state.zoom.x, zy: state.zoom.y, a: m.a, d: m.d, W: svg.__full[0], H: svg.__full[1] };
+      st.setPointerCapture(e.pointerId); st.classList.add('panning'); e.preventDefault();
+    });
+    st.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      state.zoom.x = drag.zx - (e.clientX - drag.x) / drag.a / drag.W; state.zoom.y = drag.zy - (e.clientY - drag.y) / drag.d / drag.H; applyView();
+    });
+    function end() { drag = null; st.classList.remove('panning'); }
+    st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+    st.addEventListener('dblclick', function () { state.zoom = { z: 1, x: 0, y: 0 }; applyView(); });
+    $('zoom-in').addEventListener('click', function () { zoomAt(1.5); }); $('zoom-out').addEventListener('click', function () { zoomAt(1 / 1.5); });
+    $('zoom-fit').addEventListener('click', function () { state.zoom = { z: 1, x: 0, y: 0 }; applyView(); });
+    $('pts-btn').addEventListener('click', function () { state.pts = !state.pts; this.setAttribute('aria-pressed', String(state.pts)); render(); });
+    window.addEventListener('resize', applyView);
+  })();
+  function icon(name) { return '<svg class="ic"><use href="#i-' + name + '"/></svg>'; }
+  function renderLayers() {
+    var ul = $('layers'); ul.innerHTML = '';
+    state.doc.layers.forEach(function (l, i) {
+      var li = document.createElement('li'), eye = document.createElement('button'), sw = document.createElement('span'), nm = document.createElement('span'), a = document.createElement('span'), b = document.createElement('span');
+      eye.type = 'button'; eye.className = 'eye'; eye.id = 'lay-' + i; eye.setAttribute('aria-pressed', 'true'); eye.setAttribute('aria-label', l.name + ' 표시'); eye.innerHTML = icon('eye');
+      eye.onclick = function () {
+        l.visible = l.visible === false; eye.setAttribute('aria-pressed', String(l.visible)); eye.innerHTML = icon(l.visible ? 'eye' : 'eye-off');
+        li.className = l.visible ? '' : 'off'; render();
+      };
+      sw.className = 'sw'; sw.style.background = l.hex; nm.className = 'nm'; nm.textContent = l.name;
+      a.className = 'num'; a.textContent = (l.share * 100).toFixed(1) + '%'; b.className = 'num'; b.textContent = l.anchors.toLocaleString() + '점';
+      li.appendChild(eye); li.appendChild(sw); li.appendChild(nm); li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+    });
+    $('lay-count').textContent = state.doc.layers.length + '개';
+  }
+  function say(t, cls) {
+    var m = $('msg'); m.textContent = t; m.className = cls || '';
+    if (t && $('save-menu').hidden) toast(t, cls); // the save menu is closed: show it where it can be seen
+  }
+
+  /* ---------- export ---------- */
+  function build(fmt) {
+    var d = state.doc, n = state.name;
+    if (fmt === 'svg') return { name: n + '.svg', data: VF.toSVG(d) };
+    if (fmt === 'pdf') return { name: n + '.pdf', data: VF.toPDF(d) };
+    if (fmt === 'ai') return { name: n + '.ai', data: VF.toAI(d, n) };
+    if (fmt === 'eps') return { name: n + '.eps', data: VF.toEPS(d, n) };
+    return { name: n + '-vectors.zip', data: VF.zip(['svg', 'ai', 'pdf', 'eps'].map(build)) };
+  }
+  function exportAs(fmt) {
+    if (!state.doc) return;
+    var f = build(fmt);
+    if (state.hosted && (fmt === 'ai' || fmt === 'eps')) f = { name: f.name + '.zip', data: VF.zip([f]) };
+    if (state.hosted) {
+      if (!state.dl) { say('이 화면에서는 파일 저장을 쓸 수 없습니다. SVG 코드 복사를 이용하세요.', 'err'); return; }
+      say('저장 확인 창을 기다리는 중…');
+      state.dl.save({ filename: f.name, data: f.data }).then(function () { say(f.name + ' 저장됨', 'ok'); }, function (e) {
+        var c = e && e.code;
+        say(c === 'declined' ? '저장을 취소했습니다.' : c === 'rate_limited' ? '이미 열린 저장 확인 창이 있습니다. 닫은 뒤 다시 누르세요.' : '저장하지 못했습니다 (' + (c || '알 수 없는 오류') + '). SVG 코드 복사를 이용하세요.', c === 'declined' ? '' : 'err');
+      });
+    } else if (window.showSaveFilePicker) {
+      var ext = f.name.split('.').pop().toLowerCase(), mime = { ai: 'application/postscript', eps: 'application/postscript', svg: 'image/svg+xml', pdf: 'application/pdf', zip: 'application/zip' }[ext] || 'application/octet-stream';
+      var label = { ai: VFI18N.tr('Adobe Illustrator 파일'), eps: VFI18N.tr('EPS 파일'), svg: VFI18N.tr('SVG 파일'), pdf: VFI18N.tr('PDF 파일'), zip: VFI18N.tr('ZIP 압축 파일') }[ext] || ext, acc = {}; acc[mime] = ['.' + ext];
+      var picked;
+      try { picked = window.showSaveFilePicker({ suggestedName: f.name, types: [{ description: label, accept: acc }] }); } catch (e) { picked = Promise.reject(e); }
+      picked.then(function (h) {
+        return h.createWritable().then(function (w) { return w.write(new Blob([f.data])).then(function () { return w.close(); }); }).then(function () { say((h.name || f.name) + ' 저장됨', 'ok'); });
+      }, function (e) {
+        if (e && e.name === 'AbortError') { say('저장을 취소했습니다.'); return; }
+        throw e;
+      }).catch(function (e) { say('저장하지 못했습니다: ' + ((e && e.message) || e), 'err'); });
+    } else {
+      var blob = new Blob([f.data], { type: 'application/octet-stream' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      say(f.name + ' 내려받기를 시작했습니다', 'ok');
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  function showOutputs() {
+    $('o-colors').textContent = $('colors').value + '색'; $('o-tol').textContent = (+$('tol').value).toFixed(1) + 'px';
+    $('o-corner').textContent = $('corner').value + '°'; $('o-speck').textContent = $('speck').value + 'px²'; $('o-blur').textContent = $('blur').value; $('o-bump').textContent = +$('bump').value ? (+$('bump').value).toFixed(1) + 'px' : '끔';
+  }
+  IDS.forEach(function (id) { $(id).addEventListener('input', function () { setPreset('custom'); showOutputs(); schedule(); }); });
+  function setPreset(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-preset') === name)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
+    b.addEventListener('click', function () {
+      var n = b.getAttribute('data-preset'), p = PRESETS[n]; IDS.forEach(function (id) { $(id).value = p[id]; }); setPreset(n); showOutputs(); schedule();
+    });
+  });
+  $('bump').addEventListener('input', function () { showOutputs(); schedule(); });
+  $('res').addEventListener('change', schedule); $('shapes').addEventListener('change', schedule);
+  $('mode-stacked').addEventListener('change', schedule); $('mode-cutout').addEventListener('change', schedule);
+  ['vector', 'outline', 'source'].forEach(function (v) {
+    $('tab-' + v).addEventListener('click', function () {
+      state.view = v; ['vector', 'outline', 'source'].forEach(function (x) { $('tab-' + x).setAttribute('aria-pressed', x === v ? 'true' : 'false'); }); render();
+    });
+  });
+  $('file').addEventListener('change', function () { if (this.files[0]) loadFile(this.files[0]); this.value = ''; });
+  $('sample').addEventListener('click', function () { var c = drawSample(); setSource(c, c.width, c.height, 'lighthouse-sample', '샘플 이미지'); });
+  var stage = $('stage');
+  stage.addEventListener('dragover', function (e) { e.preventDefault(); stage.classList.add('drag'); });
+  stage.addEventListener('dragleave', function () { stage.classList.remove('drag'); });
+  stage.addEventListener('drop', function (e) { e.preventDefault(); stage.classList.remove('drag'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+  document.addEventListener('paste', function (e) { var it = e.clipboardData && e.clipboardData.files; if (it && it[0]) loadFile(it[0]); });
+  /* ---------- save menu: the formats appear when Save is pressed ---------- */
+  function saveMenu(open) {
+    var m = $('save-menu'), b = $('save-btn');
+    if (open === undefined) open = m.hidden;
+    m.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    if (open) {
+      $('msg').textContent = ''; $('code').hidden = true;
+      // keep the menu on screen on narrow windows, where the Save button sits further left
+      m.style.right = '0px';
+      var r = m.getBoundingClientRect(), pad = 12;
+      if (r.left < pad) m.style.right = (r.left - pad) + 'px';
+      else if (r.right > window.innerWidth - pad) m.style.right = (r.right - window.innerWidth + pad) + 'px';
+      var f = m.querySelector('.exp.main'); if (f) f.focus();
+    }
+  }
+  $('save-btn').addEventListener('click', function () { saveMenu(); });
+  document.addEventListener('click', function (e) {
+    var m = $('save-menu');
+    if (!m.hidden && !m.contains(e.target) && !$('save-btn').contains(e.target)) saveMenu(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('save-menu').hidden) { saveMenu(false); $('save-btn').focus(); }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveMenu(true); }
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fmt]'), function (b) {
+    b.addEventListener('click', function () { saveMenu(false); exportAs(b.getAttribute('data-fmt')); });
+  });
+  $('copy').addEventListener('click', function () {
+    if (!state.doc) return;
+    var svg = VF.toSVG(state.doc), ta = $('code');
+    function fallback() { ta.hidden = false; ta.value = svg; ta.focus(); ta.select(); say('아래 상자의 코드를 전체 선택해 복사하세요.'); }
+    try { navigator.clipboard.writeText(svg).then(function () { say('SVG 코드를 복사했습니다 (' + Math.round(svg.length / 1024) + 'KB)', 'ok'); }, fallback); } catch (e) { fallback(); }
+  });
+  if (state.hosted) {
+    $('hostnote').hidden = false;
+    try { window.claude.use('downloads').then(function (d) { state.dl = d; }, function () {}); } catch (e) {}
+  }
+  /* ---------- Higgsfield ----------
+     Both ways in run the same Higgsfield MCP tools:
+     - in Claude (artifact): through the viewer's Higgsfield connector (window.claude mcp);
+     - in VectorForge.exe: the program signs in with the person's Higgsfield account (OAuth,
+       Higgsfield's own sign-in page in the browser) and runs the tools for this page. */
+  var HF = { mcp: null, busy: false, refs: [], lib: [], results: [], SERVER: 'higgsfield', MAXREF: 4, signedIn: false };
+  var HF_STYLE = ', flat vector illustration, solid flat color shapes, crisp clean edges, limited color palette, no gradients, no texture, no noise, no photo realism';
+  var UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig;
+  /* refs: how many reference images the model takes; res: resolution choices; quality: GPT only */
+  var HF_MODELS = [
+    ['gpt_image_2_6', 'GPT Image 2.6 · 기본', { refs: 10, res: ['1k', '2k', '4k'], quality: true }],
+    ['nano_banana_2_1', 'Nano Banana 2.1 · 일러스트·캐릭터', { refs: 10, res: ['1k', '2k', '4k'] }],
+    ['nano_banana_pro', 'Nano Banana Pro · 고품질', { refs: 10, res: ['1k', '2k', '4k'] }],
+    ['seedream_5_5', 'Seedream 5.5', { refs: 10, res: ['1k', '2k', '4k'] }],
+    ['recraft_v4_1', 'Recraft V4.1 · 로고·아이콘 (레퍼런스 없음)', { refs: 0, res: ['1k', '2k'] }],
+    ['custom', '모델 ID 직접 입력', { refs: 10, res: null }]
+  ];
+  function hfSpec() { var v = $('hf-model').value; for (var i = 0; i < HF_MODELS.length; i++) if (HF_MODELS[i][0] === v) return HF_MODELS[i][2]; return HF_MODELS[0][2]; }
+  function hfSay(t, cls) { var m = $('hf-msg'); m.textContent = t; m.className = cls || ''; }
+  function hfState(t, cls) { var m = $('hf-state'); m.textContent = t; m.className = 'hint ' + (cls || ''); }
+  function hfText(r) {
+    var t = [];
+    ((r && r.content) || []).forEach(function (b) { if (b && b.type === 'text' && typeof b.text === 'string') t.push(b.text); });
+    if (r && r.structuredContent) { try { t.push(JSON.stringify(r.structuredContent)); } catch (e) {} }
+    return t.join('\n');
+  }
+  function hfCall(tool, input) { return HF.mcp.callTool(HF.SERVER, tool, input, { cache: false }); }
+  function hfError(e) {
+    var c = e && e.code;
+    if (c === 'login_required') return '힉스필드 로그인이 필요합니다. 위의 [힉스필드 로그인]을 누르세요.';
+    if (c === 'unavailable') return '힉스필드에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 누르세요. (' + String(e.message || '').slice(0, 160) + ')';
+    if (c === 'mcp_error') return '힉스필드가 요청을 거절했습니다: ' + String(e.message || '').slice(0, 300);
+    if (c === 'needs_reauth') return '힉스필드 로그인이 만료됐습니다. claude.ai 설정 → 커넥터에서 higgsfield를 다시 연결하세요.';
+    if (c === 'server_not_connected' || c === 'server_not_found') return '이 계정에 higgsfield 커넥터가 없습니다. claude.ai 설정 → 커넥터에서 추가하세요.';
+    if (c === 'selection_required') return 'higgsfield 커넥터가 여러 개입니다. 뜨는 선택 창에서 하나를 고른 뒤 다시 누르세요.';
+    if (c === 'not_in_manifest' || c === 'consent_required' || c === 'approval_required') return '이 페이지의 힉스필드 사용을 허용하지 않았습니다. 다시 눌러 허용하면 진행됩니다.';
+    if (c === 'blocked_by_policy') return '조직 정책으로 이 힉스필드 기능이 막혀 있습니다.';
+    if (c === 'tool_error') {
+      var m = String(e.message || '');
+      if (/credit|insufficient|top.?up|plan/i.test(m) && /recovery|not enough|insufficient/i.test(m)) return '힉스필드 크레딧이 부족합니다. higgsfield.ai에서 크레딧을 충전한 뒤 다시 누르세요.';
+      return '힉스필드가 요청을 거절했습니다: ' + m.replace(/\nRecovery:[\s\S]*$/, '').slice(0, 300);
+    }
+    if (c === 'server_unavailable' || c === 'upstream_error' || c === 'rate_limited') return '힉스필드가 응답하지 않았습니다. 잠시 뒤 다시 누르세요.';
+    if (c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') return '이 화면에서는 힉스필드 연결을 쓸 수 없습니다.';
+    return String((e && e.message) || e).slice(0, 300);
+  }
+  function hfMsg(e, write) {
+    if (e instanceof Error) return e.message;
+    var c = e && e.code;
+    if (['failed', 'timeout', 'parse', 'sandbox', 'decode', 'empty', 'upload'].indexOf(c) >= 0) return e.message;
+    if (write && (c === 'server_unavailable' || c === 'upstream_error' || c === 'cancelled' || c === 'unavailable')) return '응답이 끊겨 생성 여부를 알 수 없습니다. 힉스필드 생성 기록을 확인한 뒤 다시 누르세요.';
+    return hfError(e);
+  }
+  function hfBusy(b) { HF.busy = b; ['hf-go', 'hf-cost', 'hf-lib', 'hf-login', 'hf-logout'].forEach(function (id) { $(id).disabled = b; }); }
+  function safeUrl(u) { return /^https:\/\/[A-Za-z0-9.\-]+\/[A-Za-z0-9_\-.\/%?=&~+:,@]*$/.test(u) ? u : null; }
+
+  /* In Claude the page cannot load images from other hosts, so the Higgsfield sandbox downloads
+     the result, shrinks it under the 512 KiB return limit and hands the pixels back. */
+  var PY_FETCH = [
+    'import sys, os', 'from PIL import Image',
+    'im = Image.open("in.bin")',
+    'if im.mode in ("RGBA", "LA", "P"):',
+    '    im = im.convert("RGBA"); bg = Image.new("RGB", im.size, (255, 255, 255)); bg.paste(im, mask=im.split()[3]); im = bg',
+    'im = im.convert("RGB")',
+    'for side, q in [(1536, 92), (1536, 84), (1280, 84), (1024, 84), (1024, 72), (768, 72)]:',
+    '    t = im.copy(); t.thumbnail((side, side)); t.save(sys.argv[1], quality=q, optimize=True)',
+    '    if os.path.getsize(sys.argv[1]) <= 480 * 1024: break',
+    'print("size", t.size[0], t.size[1])'
+  ].join('\n');
+  var PY_SHEET = [
+    'import sys, io, subprocess', 'from PIL import Image',
+    'out = sys.argv[1]; urls = sys.argv[2:]; C = 4; S = 96; rows = (len(urls) + C - 1) // C',
+    'sheet = Image.new("RGB", (C * S, max(1, rows) * S), (44, 50, 66))',
+    'for i, u in enumerate(urls):',
+    '    try:',
+    '        b = subprocess.run(["curl", "-fsSL", "--max-time", "15", u], capture_output=True, check=True).stdout',
+    '        im = Image.open(io.BytesIO(b)).convert("RGB"); w, h = im.size; m = min(w, h)',
+    '        im = im.crop(((w - m) // 2, (h - m) // 2, (w - m) // 2 + m, (h - m) // 2 + m)).resize((S, S))',
+    '        sheet.paste(im, ((i % C) * S, (i // C) * S))',
+    '    except Exception:',
+    '        print("skip", i)',
+    'sheet.save(out, quality=78)'
+  ].join('\n');
+  function sandboxImage(command, file) {
+    return hfCall('sandbox_exec', { command: command, image_paths: [file], timeout_seconds: 120 }).then(function (r) {
+      var img = null; ((r && r.content) || []).forEach(function (b) { if (b && b.type === 'image' && b.data) img = b; });
+      var txt = hfText(r);
+      if (!img) throw { code: 'sandbox', message: '이미지를 가져오지 못했습니다. ' + txt.slice(-200) };
+      return { url: 'data:' + (img.mimeType || 'image/jpeg') + ';base64,' + img.data, text: txt };
+    });
+  }
+  function hfFetchImage(url) {
+    if (EXE) return xFetchImage(url);
+    var u = safeUrl(url); if (!u) return Promise.reject({ code: 'parse', message: '결과 주소 형식을 알 수 없습니다.' });
+    var f = 'vf/out_' + Date.now().toString(36) + '.jpg';
+    var cmd = "mkdir -p ~/vf && cd ~/vf && curl -fsSL --max-time 90 '" + u + "' -o in.bin && python3 - ~/" + f + " <<'VFEOF'\n" + PY_FETCH + "\nVFEOF";
+    return sandboxImage(cmd, f);
+  }
+  function loadImg(dataUrl) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej({ code: 'decode', message: '받은 이미지를 열 수 없습니다.' }); }; im.src = dataUrl; }); }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function hfParams() {
+    var model = $('hf-model').value === 'custom' ? $('hf-model-id').value.trim() : $('hf-model').value, spec = hfSpec();
+    var prompt = $('hf-prompt').value.trim();
+    if (!prompt) throw new Error('프롬프트를 입력하세요.');
+    if (!/^[A-Za-z0-9_.\-]{2,64}$/.test(model)) throw new Error('모델 ID를 입력하세요. 예: soul_2');
+    // credits, never a free-trial allowance: the app cannot ask the person which to spend
+    var p = { model: model, prompt: prompt + ($('hf-vec').checked ? HF_STYLE : ''), aspect_ratio: $('hf-aspect').value, count: 1, use_unlim: false };
+    if (spec.res) p.resolution = $('hf-res').value;
+    if (spec.quality) p.quality = $('hf-q').value;
+    return p;
+  }
+  function hfSyncModel() {
+    var spec = hfSpec(), custom = $('hf-model').value === 'custom', res = $('hf-res'), keep = res.value;
+    $('hf-model-id').hidden = !custom; $('hf-q-wrap').hidden = !spec.quality; $('hf-res-wrap').hidden = !spec.res;
+    if (spec.res) {
+      res.innerHTML = '';
+      spec.res.forEach(function (r) { var o = document.createElement('option'); o.value = r; o.textContent = r.toUpperCase(); res.appendChild(o); });
+      res.value = spec.res.indexOf(keep) >= 0 ? keep : spec.res[0];
+    }
+    var off = spec.refs === 0;
+    $('hf-lib-row').style.opacity = off ? '.5' : ''; $('hf-fileref-row').style.opacity = off ? '.5' : '';
+    if (EXE) xRenderFiles();
+  }
+  function hfWaitJob(id) {
+    var tries = 0, fails = 0;
+    function step() {
+      return hfCall('jobs_wait', { jobs: [{ index: 0, job_id: id }], timeout_seconds: 15 }).then(function (r) {
+        var txt = hfText(r), line = txt.split('\n').filter(function (l) { return l.toLowerCase().indexOf(id.toLowerCase()) >= 0; })[0] || '';
+        var st = (/\b(completed|failed|nsfw|ip_detected|canceled|cancelled|error)\b/i.exec(line) || [])[1], url = (/"(https?:[^"\s]+)"/.exec(line) || /(https?:\/\/\S+)/.exec(line) || [])[1];
+        if (st && /completed/i.test(st) && url) return url;
+        if (st && !/completed/i.test(st)) throw { code: 'failed', message: '생성에 실패했습니다 (' + st + '). 프롬프트나 레퍼런스를 바꿔 다시 시도하세요.' };
+        if (++tries > 40) throw { code: 'timeout', message: '10분 안에 끝나지 않았습니다. 힉스필드 생성 기록에서 결과를 확인하세요.' };
+        hfSay('생성 중… ' + tries * 15 + '초 경과');
+        return wait(1500).then(step);
+      }, function (e) { if (e && e.retryable && ++fails <= 3) return wait(e.retryAfterMs || 3000).then(step); throw e; });
+    }
+    return step();
+  }
+  /* the job id(s) of a generate_image answer: structured fields, a TOON table, or the text */
+  function hfJobIds(r, exclude) {
+    var ids = [], U1 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    (function walk(o, p) {
+      if (o == null) return;
+      if (typeof o === 'string') { if (/job/i.test(p) && U1.test(o)) ids.push(o); return; }
+      if (typeof o === 'object') for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) walk(o[k], p + '.' + k);
+    })(r && r.structuredContent, '');
+    var lines = hfText(r).split('\n'), m;
+    for (var i = 0; i < lines.length; i++) {
+      var h = /^\s*\w*jobs?\w*\[\d+\]\{([^}]*)\}:\s*$/i.exec(lines[i]);
+      if (!h) continue;
+      var cols = h[1].split(','), c = cols.indexOf('job_id'); if (c < 0) c = cols.indexOf('id');
+      for (var j = i + 1; c >= 0 && j < lines.length && /^\s+\S/.test(lines[j]); j++) { var v = (lines[j].trim().split(',')[c] || '').replace(/"/g, ''); if (U1.test(v)) ids.push(v); }
+    }
+    var txt = lines.join('\n'), re = /job[_\s-]?ids?\W{0,6}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/ig;
+    while ((m = re.exec(txt))) ids.push(m[1]);
+    if (!ids.length) ids = txt.match(UUID) || [];
+    return ids.filter(function (x, k) { return exclude.indexOf(x) < 0 && ids.indexOf(x) === k; });
+  }
+  function hfGenerate() {
+    var p; try { p = hfParams(); } catch (e) { return hfSay(e.message, 'err'); }
+    var nref = EXE ? XF.files.length : HF.refs.length;
+    if (nref && hfSpec().refs === 0) return hfSay('이 모델은 레퍼런스 이미지를 받지 않습니다. 다른 모델을 고르거나 레퍼런스를 빼세요.', 'err');
+    hfBusy(true);
+    var mine = [];
+    (EXE ? xUploadRefs() : Promise.resolve(HF.refs.slice())).then(function (ids) {
+      mine = ids;
+      if (ids.length) p.medias = ids.map(function (id) { return { role: 'image_references', value: id }; });
+      hfSay('생성 요청을 보내는 중…');
+      return hfCall('generate_image', { params: p, context: 'Generate an illustration that will be converted into layered vector paths.' });
+    }).then(function (r) {
+      var ids = hfJobIds(r, mine);
+      if (!ids.length) throw { code: 'parse', message: '힉스필드 응답에서 작업 번호를 찾지 못했습니다: ' + hfText(r).slice(0, 200) };
+      hfSay('생성 중…');
+      return hfWaitJob(ids[0]);
+    }).then(function (url) {
+      hfSay('결과 이미지를 가져오는 중…');
+      return hfFetchImage(url);
+    }).then(function (o) { return loadImg(o.url).then(function (im) { return { im: im, url: o.url }; }); }).then(function (o) {
+      var name = 'higgsfield-' + (HF.results.length + 1);
+      HF.results.unshift({ url: o.url, name: name }); hfRenderResults();
+      setSource(o.im, o.im.naturalWidth, o.im.naturalHeight, name, '힉스필드 생성 이미지');
+      hfSay('생성 완료. 벡터로 바꿨습니다. 위쪽 [저장]을 눌러 .ai 등으로 저장하세요.', 'ok');
+      hfBalance(true);
+    }).catch(function (e) {
+      hfSay(hfMsg(e, true), 'err');
+    }).then(function () { hfBusy(false); });
+  }
+  function hfCost() {
+    var p; try { p = hfParams(); } catch (e) { return hfSay(e.message, 'err'); }
+    if (!EXE && HF.refs.length) p.medias = HF.refs.map(function (id) { return { role: 'image_references', value: id }; });
+    hfBusy(true); hfSay('예상 크레딧 확인 중…');
+    hfCall('estimate_image_cost', { params: p, context: 'Preflight the credit cost before generating an illustration.' }).then(function (r) {
+      var txt = hfText(r), m = /([\d.]+)\s*credits?/i.exec(txt);
+      hfSay(m ? '예상 ' + m[1] + ' 크레딧 (생성은 하지 않았습니다)' + (EXE && XF.files.length ? ' · 레퍼런스 제외 기준' : '') : txt.slice(0, 200), 'ok');
+    }, function (e) { hfSay(hfError(e), 'err'); }).then(function () { hfBusy(false); });
+  }
+  function hfBalance(quiet) {
+    if (!quiet) { hfState('확인 중…'); hfBusy(true); }
+    return hfCall('balance', {}).then(function (r) {
+      var txt = hfText(r), c = /credits?\W+([\d.,]+)/i.exec(txt), pl = /plan\W+([\w\- ]+)/i.exec(txt);
+      hfState('연결됨' + (c ? ' · ' + c[1] + ' 크레딧' : '') + (pl ? ' · ' + pl[1].trim() : ''), 'ok');
+      $('hf-body').hidden = false; $('hf-login-t').textContent = '크레딧 새로 고침';
+      if (!quiet) hfSay('');
+    }, function (e) {
+      if (EXE && e && e.code === 'login_required') return;
+      if (!quiet) { hfState('연결 안 됨', 'err'); $('hf-note').textContent = hfError(e); }
+    }).then(function () { if (!quiet) hfBusy(false); });
+  }
+  function hfRenderResults() {
+    var box = $('hf-results'); box.hidden = !HF.results.length; box.innerHTML = '';
+    HF.results.forEach(function (r) {
+      var b = document.createElement('button'), im = new Image(); b.type = 'button'; im.src = r.url; im.alt = r.name + ' 다시 불러오기'; b.appendChild(im);
+      b.onclick = function () { loadImg(r.url).then(function (i) { setSource(i, i.naturalWidth, i.naturalHeight, r.name, '힉스필드 생성 이미지'); }); };
+      box.appendChild(b);
+    });
+  }
+  function hfRefCount() { $('hf-refcount').textContent = '레퍼런스 ' + HF.refs.length + ' / ' + HF.MAXREF + '장 선택'; }
+  function hfLibrary() {
+    hfBusy(true); hfSay('힉스필드 이미지 목록을 불러오는 중…');
+    function rows(txt, needDone) {
+      var out = [];
+      txt.split('\n').forEach(function (l) {
+        var id = (l.match(UUID) || [])[0], url = (/"(https:[^"\s]+)"/.exec(l) || [])[1];
+        if (id && url && /^\s*[0-9a-f]{8}-/i.test(l) && (!needDone || /completed/i.test(l)) && safeUrl(url)) out.push({ id: id, url: url });
+      });
+      return out;
+    }
+    Promise.all([
+      hfCall('show_medias', { size: 8, type: 'image' }).then(function (r) { return rows(hfText(r), false); }, function () { return []; }),
+      hfCall('show_generations', { size: 8, type: 'image' }).then(function (r) { return rows(hfText(r), true); }, function (e) { throw e; })
+    ]).then(function (a) {
+      HF.lib = a[0].concat(a[1]).slice(0, 16);
+      if (!HF.lib.length) throw { code: 'empty', message: '힉스필드에 올리거나 생성한 이미지가 아직 없습니다.' };
+      hfSay('미리보기를 만드는 중…');
+      var f = 'vf/sheet_' + Date.now().toString(36) + '.jpg';
+      var cmd = "mkdir -p ~/vf && cd ~/vf && python3 - ~/" + f + HF.lib.map(function (x) { return " '" + x.url + "'"; }).join('') + " <<'VFEOF'\n" + PY_SHEET + "\nVFEOF";
+      return sandboxImage(cmd, f);
+    }).then(function (o) {
+      var skip = {}, m, re = /skip (\d+)/g; while ((m = re.exec(o.text))) skip[+m[1]] = 1;
+      var box = $('hf-refs'), C = 4, R = Math.ceil(HF.lib.length / C); box.hidden = false; box.innerHTML = '';
+      HF.lib.forEach(function (x, i) {
+        var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', String(HF.refs.indexOf(x.id) >= 0)); b.setAttribute('aria-label', '레퍼런스 ' + (i + 1));
+        b.style.backgroundImage = 'url(' + o.url + ')'; b.style.backgroundSize = (C * 100) + '% ' + (R * 100) + '%';
+        b.style.backgroundPosition = (C > 1 ? (i % C) / (C - 1) * 100 : 0) + '% ' + (R > 1 ? Math.floor(i / C) / (R - 1) * 100 : 0) + '%';
+        if (skip[i]) b.disabled = true;
+        b.onclick = function () {
+          var k = HF.refs.indexOf(x.id);
+          if (k >= 0) HF.refs.splice(k, 1); else if (HF.refs.length < HF.MAXREF) HF.refs.push(x.id); else return hfSay('레퍼런스는 ' + HF.MAXREF + '장까지 고를 수 있습니다.', 'err');
+          b.setAttribute('aria-pressed', String(k < 0)); hfRefCount();
+        };
+        box.appendChild(b);
+      });
+      hfRefCount(); hfSay('레퍼런스로 쓸 이미지를 누르세요. 새 파일은 힉스필드에 먼저 올리면 여기에 나타납니다.');
+    }).catch(function (e) { hfSay(hfMsg(e, false), 'err'); }).then(function () { hfBusy(false); });
+  }
+  (function () {
+    var sel = $('hf-model');
+    HF_MODELS.forEach(function (m) { var o = document.createElement('option'); o.value = m[0]; o.textContent = m[1]; sel.appendChild(o); });
+    sel.addEventListener('change', hfSyncModel);
+  })();
+  $('hf-login').addEventListener('click', function () {
+    if (EXE) { if (HF.signedIn) hfBalance(false); else xLogin(); }
+    else if (HF.mcp) hfBalance(false);
+  });
+  $('hf-go').addEventListener('click', hfGenerate);
+  $('hf-cost').addEventListener('click', hfCost);
+  $('hf-lib').addEventListener('click', hfLibrary);
+  if (state.hosted) {
+    try {
+      window.claude.use('mcp').then(function (m) {
+        if (!m) return;
+        HF.mcp = m; $('src-tab-hf').hidden = false; $('src-tabs').hidden = false;
+      }, function () {});
+    } catch (e) {}
+  }
+
+  /* ---------- standalone app (VectorForge.exe): talks to its own local server ---------- */
+  function toast(t, cls) {
+    var el = $('toast'); el.textContent = t; el.className = cls || ''; el.hidden = false;
+    clearTimeout(toast.tm); toast.tm = setTimeout(function () { el.hidden = true; }, cls === 'err' ? 9000 : 6000);
+  }
+  function api(path, opts) {
+    opts = opts || {}; var h = opts.headers || {}; h['X-VF-Token'] = window.VF_TOKEN; opts.headers = h;
+    return fetch(path, opts);
+  }
+  var XF = { files: [], MAX: 10, poll: null };
+  /* the same callTool shape Claude's connector gives, served by the local program */
+  var XMCP = {
+    callTool: function (server, tool, input) {
+      return api('/api/hf/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: tool, arguments: input || {} }) })
+        .then(function (r) {
+          return r.json().then(function (j) {
+            if (r.ok && j && j.result) {
+              if (j.result.isError) throw { code: 'tool_error', message: hfText(j.result) };
+              return j.result;
+            }
+            var c = (j && j.code) || 'unavailable';
+            if (c === 'login_required') xSignedOut('로그인이 만료됐습니다. [힉스필드 로그인]을 다시 누르세요.');
+            throw { code: c, message: (j && j.message) || ('HTTP ' + r.status), retryable: c === 'unavailable' };
+          }, function () { throw { code: 'unavailable', message: 'HTTP ' + r.status, retryable: true }; });
+        }, function () { throw { code: 'unavailable', message: 'VectorForge 내부 서버에 연결하지 못했습니다', retryable: true }; });
+    }
+  };
+  function xSignedIn() {
+    HF.signedIn = true; clearInterval(XF.poll);
+    $('hf-wait').hidden = true; $('hf-logout').hidden = false; $('hf-body').hidden = false;
+    $('hf-login-t').textContent = '크레딧 새로 고침';
+    $('hf-note').textContent = '힉스필드 계정으로 로그인돼 있습니다. 생성 크레딧은 이 계정에서 차감됩니다.';
+    hfBalance(true);
+  }
+  function xSignedOut(why) {
+    HF.signedIn = false; clearInterval(XF.poll);
+    $('hf-wait').hidden = true; $('hf-logout').hidden = true; $('hf-body').hidden = true;
+    $('hf-login-t').textContent = '힉스필드 로그인';
+    hfState(why ? '로그인 안 됨' : '로그인 전', why ? 'err' : '');
+    $('hf-note').textContent = why || '힉스필드 계정으로 로그인합니다. 버튼을 누르면 브라우저에 힉스필드 로그인 창이 열리고, higgsfield.ai에 이미 로그인돼 있으면 허용만 누르면 됩니다. API 키는 필요 없습니다.';
+  }
+  function xWatch() {
+    clearInterval(XF.poll); var t0 = Date.now();
+    XF.poll = setInterval(function () {
+      api('/api/hf/status').then(function (r) { return r.json(); }).then(function (j) {
+        if (j.state === 'in') { xSignedIn(); toast('힉스필드에 로그인했습니다.', 'ok'); }
+        else if (j.state === 'out') xSignedOut(j.error ? '로그인하지 못했습니다: ' + j.error : '');
+        else if (Date.now() - t0 > 15 * 60 * 1000) xSignedOut('로그인 시간이 지났습니다. 다시 누르세요.');
+      }, function () {});
+    }, 1500);
+  }
+  function xLogin() {
+    hfBusy(true); hfState('로그인 창 여는 중…');
+    api('/api/hf/login?lang=' + VFI18N.lang, { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw new Error(j.error || '로그인을 시작하지 못했습니다');
+      $('hf-authurl').value = j.url; $('hf-wait').hidden = false;
+      hfState('브라우저에서 로그인 기다리는 중…'); hfSay('');
+      xWatch();
+    }).catch(function (e) {
+      hfState('로그인 안 됨', 'err'); $('hf-note').textContent = (e && e.message) || String(e);
+    }).then(function () { hfBusy(false); });
+  }
+  /* reference files: Higgsfield's upload slot, a direct PUT through the local program, confirm */
+  function xParseUpload(r) {
+    var found = null;
+    (function walk(o) {
+      if (!o || typeof o !== 'object' || found) return;
+      if (typeof o.upload_url === 'string' && (o.media_id || o.id)) { found = { id: o.media_id || o.id, url: o.upload_url, headers: o.upload_headers || o.headers || null }; return; }
+      for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) walk(o[k]);
+    })(r && r.structuredContent);
+    if (found) return found;
+    var txt = hfText(r), id = (/^\s*-\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/im.exec(txt) || [])[1] || (txt.match(UUID) || [])[0];
+    var url = (/'(https?:\/\/[^'\s]+)'/.exec(txt) || [])[1], headers = {}, m, re = /-H\s+"([^":]+):\s*([^"]*)"/g;
+    while ((m = re.exec(txt))) headers[m[1]] = m[2];
+    if (!id || !url) throw { code: 'upload', message: '힉스필드 업로드 주소를 받지 못했습니다: ' + txt.slice(0, 160) };
+    return { id: id, url: url, headers: headers };
+  }
+  function xUploadRefs() {
+    var ids = [], i = 0;
+    function next() {
+      if (i >= XF.files.length) return ids;
+      var f = XF.files[i], n = i + 1;
+      if (f.mediaId) { ids.push(f.mediaId); i++; return next(); }
+      hfSay('레퍼런스 올리는 중 ' + n + '/' + XF.files.length + '…');
+      var ext = f.type === 'image/png' ? 'png' : f.type === 'image/webp' ? 'webp' : 'jpg';
+      return hfCall('media_upload', { filename: 'reference-' + n + '.' + ext, content_type: f.type }).then(function (r) {
+        var u = xParseUpload(r), hdr = u.headers || {};
+        if (!Object.keys(hdr).some(function (k) { return k.toLowerCase() === 'content-type'; })) hdr['Content-Type'] = f.type;
+        return api('/api/put?u=' + encodeURIComponent(u.url), { method: 'PUT', headers: { 'X-Put-Headers': JSON.stringify(hdr) }, body: f.blob }).then(function (res) {
+          if (!res.ok) throw { code: 'upload', message: '레퍼런스 ' + n + '을(를) 올리지 못했습니다 (HTTP ' + res.status + ')' };
+          return hfCall('media_confirm', { type: 'image', media_id: u.id });
+        }).then(function () { f.mediaId = u.id; ids.push(u.id); i++; return next(); });
+      });
+    }
+    return Promise.resolve().then(next);
+  }
+  function xFetchImage(url) {
+    return api('/api/get?u=' + encodeURIComponent(url)).then(function (r) {
+      if (!r.ok) throw { code: 'failed', message: '결과 이미지를 내려받지 못했습니다 (HTTP ' + r.status + ')' };
+      return r.blob();
+    }).then(function (b) { return { url: URL.createObjectURL(b) }; });
+  }
+  function xRenderFiles() {
+    var box = $('hf-files'); box.innerHTML = ''; box.hidden = !XF.files.length;
+    XF.files.forEach(function (f, i) {
+      var t = document.createElement('div'), im = new Image(), x = document.createElement('button');
+      t.className = 't'; im.src = f.url; im.alt = f.name;
+      x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', f.name + ' 빼기'); x.innerHTML = icon('close');
+      x.onclick = function () { URL.revokeObjectURL(f.url); XF.files.splice(i, 1); xRenderFiles(); };
+      t.appendChild(im); t.appendChild(x); box.appendChild(t);
+    });
+    var spec = hfSpec();
+    $('hf-filecount').textContent = spec.refs === 0 ? '이 모델은 레퍼런스를 받지 않습니다' : XF.files.length ? '레퍼런스 ' + XF.files.length + ' / ' + XF.MAX + '장' : 'PNG · JPG · WebP, 최대 ' + XF.MAX + '장';
+  }
+  if (EXE) {
+    // keep the local server alive while this window is open; tell it when the window closes
+    var ping = function () { api('/api/ping', { method: 'POST' }).catch(function () {}); };
+    ping(); setInterval(ping, 2000);
+    window.addEventListener('pagehide', function () { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(window.VF_TOKEN)); } catch (e) {} });
+    HF.mcp = XMCP;
+    $('src-tabs').hidden = false; $('src-tab-hf').hidden = false;
+    $('hf-lib-row').hidden = true; $('hf-fileref-row').hidden = false;
+    xSignedOut('');
+    api('/api/hf/status').then(function (r) { return r.json(); }).then(function (j) {
+      if (j.state === 'in') xSignedIn();
+      else if (j.state === 'pending') { $('hf-wait').hidden = false; hfState('브라우저에서 로그인 기다리는 중…'); xWatch(); }
+    }, function () {});
+    $('hf-reopen').addEventListener('click', xLogin);
+    $('hf-cancel').addEventListener('click', function () {
+      api('/api/hf/logout?cancel=1', { method: 'POST' }).then(function () { xSignedOut(''); });
+    });
+    $('hf-authurl').addEventListener('focus', function () { this.select(); });
+    $('hf-logout').addEventListener('click', function () {
+      api('/api/hf/logout', { method: 'POST' }).then(function () { xSignedOut(''); toast('힉스필드에서 로그아웃했습니다.', 'ok'); });
+    });
+    $('hf-reffile').addEventListener('change', function () {
+      var room = XF.MAX - XF.files.length, list = Array.prototype.slice.call(this.files);
+      if (list.length > room) toast('레퍼런스는 ' + XF.MAX + '장까지 넣을 수 있습니다.', 'err');
+      list.slice(0, Math.max(0, room)).forEach(function (f) {
+        if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast(f.name + ': PNG · JPG · WebP만 넣을 수 있습니다.', 'err'); return; }
+        XF.files.push({ name: f.name, type: f.type, blob: f, url: URL.createObjectURL(f), mediaId: null });
+      });
+      this.value = ''; xRenderFiles();
+    });
+    // credit links open in the default browser
+    Array.prototype.forEach.call(document.querySelectorAll('.credit a[data-link]'), function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); api('/api/open-link?to=' + a.getAttribute('data-link'), { method: 'POST' }).catch(function () {}); });
+    });
+    // the Illustrator panel ships inside the app
+    var pb = $('plugin-install'); pb.hidden = false;
+    pb.addEventListener('click', function () {
+      pb.disabled = true;
+      api('/api/install-plugin', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (j.ok) toast('플러그인을 설치했습니다. 일러스트레이터를 다시 시작하고 창 > 확장 > VectorForge를 여세요.', 'ok');
+        else toast('플러그인을 설치하지 못했습니다: ' + (j.error || '알 수 없는 오류'), 'err');
+      }, function () { toast('플러그인을 설치하지 못했습니다. VectorForge를 다시 실행해 보세요.', 'err'); })
+        .then(function () { pb.disabled = false; });
+    });
+  }
+  hfSyncModel();
+
+  /* ---------- source tabs & theme ---------- */
+  function srcTab(t) {
+    $('pane-file').hidden = t !== 'file'; $('hf').hidden = t !== 'hf';
+    $('src-tab-file').setAttribute('aria-pressed', String(t === 'file')); $('src-tab-hf').setAttribute('aria-pressed', String(t === 'hf'));
+  }
+  $('src-tab-file').addEventListener('click', function () { srcTab('file'); });
+  $('src-tab-hf').addEventListener('click', function () { srcTab('hf'); });
+  function isDark() {
+    var t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function themeIcon() { $('theme-ic').setAttribute('href', isDark() ? '#i-sun' : '#i-moon'); }
+  $('theme').addEventListener('click', function () {
+    var next = isDark() ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('vf.theme', next); } catch (e) {}
+    themeIcon();
+  });
+  try { var saved = localStorage.getItem('vf.theme'); if (saved === 'light' || saved === 'dark') document.documentElement.setAttribute('data-theme', saved); } catch (e) {}
+  themeIcon();
+  VFI18N.start();
+  try { new MutationObserver(themeIcon).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); } catch (e) {}
+
+  showOutputs();
+  var c0 = drawSample(); setSource(c0, c0.width, c0.height, 'lighthouse-sample', '샘플 이미지');
+})();
+</script>

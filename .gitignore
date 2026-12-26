@@ -1,0 +1,9 @@
+node_modules/
+exe/build/
+test/out/
+*.tmp
+# 실행파일과 압축은 저장소가 아니라 Releases에 올립니다
+release/*.zip
+release/**/*.exe
+# 공개 이전 내부 배포본
+release/VectorForge-v1.6/

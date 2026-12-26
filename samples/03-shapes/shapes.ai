@@ -1,0 +1,192 @@
+%!PS-Adobe-3.0 EPSF-3.0
+%%Creator: Adobe Illustrator(R) 7.0
+%%For: (VectorForge) ()
+%%Title: (shapes.ai)
+%%BoundingBox: 0 0 600 440
+%%HiResBoundingBox: 0 0 600 440
+%%DocumentProcessColors: Cyan Magenta Yellow Black
+%AI5_FileFormat 3.0
+%AI3_ColorUsage: Color
+%AI7_ImageSettings: 0
+%%RGBProcessColor: 0 0 0 ([Registration])
+%AI3_TemplateBox: 300 220 300 220
+%AI3_TileBox: 0 0 600 440
+%AI3_DocumentPreview: None
+%AI5_ArtSize: 600 440
+%AI5_RulerUnits: 6
+%AI5_ArtFlags: 0 0 0 1 0 0 1 0 0
+%AI5_TargetResolution: 800
+%AI5_NumLayers: 9
+%AI5_OpenToView: 0 440 1 1200 800 18 0 0 6 43 0 0
+%AI5_OpenViewLayers: 777777777
+%%PageOrigin:0 0
+%%EndComments
+%%BeginProlog
+%%BeginResource: procset VectorForge_AI_compat 1.0 0
+/VFdict 40 dict def VFdict begin
+/vfc 0 def
+/m {moveto} bind def /L {lineto} bind def /l {lineto} bind def
+/C {curveto} bind def /c {curveto} bind def
+/f {closepath vfc 0 eq {fill} if} bind def
+/*u {/vfc 1 def newpath} bind def /*U {/vfc 0 def fill} bind def
+/Xa {setrgbcolor} bind def /A {pop} bind def /O {pop} bind def
+/Lb {10 {pop} repeat} bind def /Ln {pop} bind def /LB {} def
+end
+%%EndResource
+%%EndProlog
+%%BeginSetup
+VFdict begin
+%%EndSetup
+%AI5_BeginLayer
+1 1 1 1 0 0 0 240 235 220 Lb
+(01 #F0EBDC) Ln
+0 A
+*u
+0 O
+0.9412 0.9216 0.8627 Xa
+600 440 m
+600 0 L
+0 0 L
+0 440 L
+600 440 L
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 1 30 90 200 Lb
+(02 #1E5AC8) Ln
+0 A
+*u
+0 O
+0.1176 0.3529 0.7843 Xa
+520 380 m
+520 260 L
+280 260 L
+280 380 L
+520 380 L
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 2 230 60 50 Lb
+(03 #E63C32) Ln
+0 A
+*u
+0 O
+0.9020 0.2353 0.1961 Xa
+220 310 m
+220 265.82 184.18 230 140 230 C
+95.82 230 60 265.82 60 310 C
+60 354.18 95.82 390 140 390 C
+184.18 390 220 354.18 220 310 C
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 3 40 150 90 Lb
+(04 #28965A) Ln
+0 A
+*u
+0 O
+0.1569 0.5882 0.3529 Xa
+140 199.98 m
+235.99 40 L
+44.01 40 L
+140 199.98 L
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 4 120 60 150 Lb
+(05 #783C96) Ln
+0 A
+*u
+0 O
+0.4706 0.2353 0.5882 Xa
+455 142.5 m
+459.97 163.04 489.84 170 510.5 170 C
+531.02 170 565 161.18 565 139.5 C
+565 118.54 529.44 110 509.5 110 C
+499.99 110 484.15 112.21 477 115.93 C
+439.85 46.95 L
+316.99 114.07 L
+360.14 193.05 L
+455 142.5 L
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 5 250 150 30 Lb
+(06 #FA961E) Ln
+0 A
+*u
+0 O
+0.9804 0.5882 0.1176 Xa
+477 115.93 m
+464.57 118.57 456.34 129.87 455 142.5 C
+459.97 163.04 489.84 170 510.5 170 C
+531.02 170 565 161.18 565 139.5 C
+565 118.54 529.44 110 509.5 110 C
+499.99 110 484.15 112.21 477 115.93 C
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 6 255 255 255 Lb
+(07 #FFFFFF) Ln
+0 A
+*u
+0 O
+1.0000 1.0000 1.0000 Xa
+170 310 m
+170 293.43 156.57 280 140 280 C
+123.43 280 110 293.43 110 310 C
+110 326.57 123.43 340 140 340 C
+156.57 340 170 326.57 170 310 C
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 7 21 21 31 Lb
+(08 #15151F) Ln
+0 A
+*u
+0 O
+0.0824 0.0824 0.1216 Xa
+559.71 184.92 m
+560.19 181.89 L
+40.51 223.46 L
+41.54 223.88 37.86 224.79 41.41 226.39 C
+559.71 184.92 L
+f
+*U
+LB
+%AI5_EndLayer--
+%AI5_BeginLayer
+1 1 1 1 0 0 0 250 202 48 Lb
+(09 #FACA30) Ln
+0 A
+*u
+0 O
+0.9804 0.7922 0.1882 Xa
+151.98 310 m
+151.98 303.38 146.62 298.02 140 298.02 C
+133.38 298.02 128.02 303.38 128.02 310 C
+128.02 316.62 133.38 321.98 140 321.98 C
+146.62 321.98 151.98 316.62 151.98 310 C
+f
+*U
+LB
+%AI5_EndLayer--
+%%PageTrailer
+gsave annotatepage grestore showpage
+%%Trailer
+end
+%%EOF

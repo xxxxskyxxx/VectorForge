@@ -1,0 +1,28 @@
+{
+  "name": "vectorforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Image to color-layered vector paths, saved as Adobe Illustrator .ai (app, Windows exe, Illustrator panel). Made by joycg (joycg@naver.com).",
+  "author": "joycg <joycg@naver.com> (https://cafe.naver.com/xxxsky)",
+  "scripts": {
+    "build": "node build.js",
+    "exe": "node tools/exe.mjs",
+    "exe:test": "node tools/exe.mjs native",
+    "test": "bash test/run_all.sh",
+    "test:engine": "node test/run.js",
+    "test:panel": "node test/panel_hf.js && node test/panel_dom.js && node test/panel_dom.js en"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3",
+    "pe-library": "1.0.1",
+    "resedit": "3.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xxxxskyxxx/VectorForge.git"
+  },
+  "homepage": "https://github.com/xxxxskyxxx/VectorForge#readme",
+  "bugs": {
+    "url": "https://github.com/xxxxskyxxx/VectorForge/issues"
+  }
+}
